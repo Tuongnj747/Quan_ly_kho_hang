@@ -116,7 +116,7 @@
             <button onclick="toggleMobileNav()" class="md:hidden w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs"><i class="fa-solid fa-bars"></i></button>
             <h2 id="topbar-title" class="text-xs sm:text-base font-bold text-slate-900 leading-tight truncate">Quản Lý Sản Phẩm</h2>
           </div>
-          <p class="text-[10px] sm:text-[11px] text-slate-500 hidden sm:block">Tuongnj747_QuanLy → Backup, Sản phẩm & Ảnh Lô Hàng</p>
+          <p class="text-[10px] sm:text-[11px] text-slate-500 hidden sm:block">Tuongnj747_QuanLy → Backup, Sản phẩm, Ảnh Lô Hàng & Chi_Tieu</p>
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
@@ -383,7 +383,7 @@
             <div class="flex items-center gap-1.5 flex-1 flex-wrap">
               <div class="relative flex-1 sm:flex-initial sm:w-64">
                 <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
-                <input type="text" id="expenseSearchInput" oninput="renderExpensesView()" placeholder="Tìm tên đồ đã mua, ghi chú..." class="w-full pl-7 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-1 focus:ring-rose-500 outline-none">
+                <input type="text" id="expenseSearchInput" oninput="renderExpensesView()" placeholder="Tìm tên đồ đã mua, tên người mua..." class="w-full pl-7 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-1 focus:ring-rose-500 outline-none">
               </div>
               <select id="expenseCategoryFilter" onchange="renderExpensesView()" class="px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white outline-none">
                 <option value="ALL">Tất cả mục chi</option>
@@ -409,7 +409,7 @@
                 <th class="px-3 py-2.5 w-28">Ngày Chi</th>
                 <th class="px-3 py-2.5">Tên Đồ / Nội Dung Chi Tiêu</th>
                 <th class="px-3 py-2.5">Phân Loại Chi</th>
-                <th class="px-3 py-2.5">Nguồn Tiền / Ghi Chú</th>
+                <th class="px-3 py-2.5">Tên Người Mua</th>
                 <th class="px-3 py-2.5 text-right">Số Tiền Chi</th>
                 <th class="px-3 py-2.5 text-center w-24">Thao Tác</th>
               </tr>
@@ -473,8 +473,9 @@
           </div>
         </div>
         <div>
-          <label class="block font-semibold text-slate-700 mb-1">Ghi chú chi tiết (nơi mua, số lượng...)</label>
-          <textarea id="expenseNote" rows="2" placeholder="VD: Trích từ tiền bán đơn Shopee..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-rose-500 outline-none"></textarea>
+          <label class="block font-semibold text-slate-700 mb-1"><i class="fa-solid fa-user-tag text-teal-600 mr-1"></i> Tên người mua / Người giữ tiền (*)</label>
+          <input required type="text" id="expenseNote" list="sellerSuggestions" placeholder="VD: Tường, Đạt..." class="w-full px-3 py-1.5 border border-teal-300 rounded-lg text-xs font-semibold focus:ring-1 focus:ring-teal-500 outline-none">
+          <p class="text-[10px] text-slate-500 mt-1">* Nhập trùng tên với cột <b>Người Bán</b> (VD: <i>Tường</i>, <i>Đạt</i>) để hệ thống tự trừ thẳng khoản chi này vào Lợi Nhuận Ròng của người đó.</p>
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 shrink-0">
           <button type="button" onclick="closeExpenseModal()" class="px-3.5 py-1.5 border border-slate-200 rounded-lg font-medium hover:bg-slate-50">Hủy</button>
@@ -623,14 +624,14 @@
   <div id="sheetConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-50">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-emerald-50">
-        <div class="flex items-center gap-2"><div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs"><i class="fa-brands fa-google-drive"></i></div><div><h3 class="font-bold text-slate-900 text-xs sm:text-sm">Kết Nối Google Sheets & Drive</h3><p class="text-[10px] text-emerald-700">Tuongnj747_QuanLy → Backup, Sản phẩm & Anh_Lo_Hang</p></div></div>
+        <div class="flex items-center gap-2"><div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs"><i class="fa-brands fa-google-drive"></i></div><div><h3 class="font-bold text-slate-900 text-xs sm:text-sm">Kết Nối Google Sheets & Drive</h3><p class="text-[10px] text-emerald-700">Tuongnj747_QuanLy → Backup, Sản phẩm, Anh_Lo_Hang & Chi_Tieu</p></div></div>
         <button onclick="closeSheetConfigModal()" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 space-y-3 text-xs">
         <div>
           <label class="block font-semibold text-slate-700 mb-1">URL Google Apps Script Web App:</label>
           <input type="url" id="gsheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 outline-none">
-          <p class="text-[10px] text-slate-500 mt-1.5">* Tự tạo 3 thư mục: <b>Backup</b>, <b>Sản phẩm</b> (Ảnh, Video, Bill, Word) và <b>Anh_Lo_Hang</b>.</p>
+          <p class="text-[10px] text-slate-500 mt-1.5">* Tự tạo 4 thư mục: <b>Backup</b>, <b>Sản phẩm</b>, <b>Anh_Lo_Hang</b> và <b>Chi_Tieu</b>.</p>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="pushToGoogleSheet(true)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold transition"><i class="fa-solid fa-cloud-arrow-up text-blue-600 mr-1"></i> Đẩy ngay lên Sheet</button>
@@ -855,12 +856,12 @@
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-100 text-slate-700 uppercase text-[10px] font-bold border-b border-slate-200">
                   <tr>
-                    <th class="px-3 py-2">Người Bán</th>
+                    <th class="px-3 py-2">Người Bán / Giữ Tiền</th>
                     <th class="px-2.5 py-2 text-center">Số Mã / SL Bán</th>
                     <th class="px-2.5 py-2 text-right">Doanh Thu Bán</th>
-                    <th class="px-2.5 py-2 text-right">Vốn & Phí</th>
-                    <th class="px-3 py-2 text-right">Lợi Nhuận Ròng</th>
-                    <th class="px-2.5 py-2 text-center">Tỷ Trọng</th>
+                    <th class="px-2.5 py-2 text-right">Vốn & Phí SP</th>
+                    <th class="px-2.5 py-2 text-right">Đã Chi Tiêu</th>
+                    <th class="px-3 py-2 text-right">Còn Giữ (LN Ròng)</th>
                     <th class="px-2.5 py-2 text-center">Thao Tác</th>
                   </tr>
                 </thead>
@@ -1112,7 +1113,7 @@
 
     async function syncAllProductsToDrive() {
       if (!googleSheetUrl) { alert("Chưa có URL Apps Script!"); return; }
-      if (!confirm("Hệ thống sẽ tạo đầy đủ thư mục (Sản phẩm, Backup, Anh_Lo_Hang) và đồng bộ toàn bộ sản phẩm & ảnh lô hàng lên Google Drive. Tiếp tục?")) return;
+      if (!confirm("Hệ thống sẽ tạo đầy đủ thư mục (Sản phẩm, Backup, Anh_Lo_Hang, Chi_Tieu) và đồng bộ toàn bộ sản phẩm & ảnh lô hàng lên Google Drive. Tiếp tục?")) return;
       const btn = document.getElementById('btnSyncAllDrive'), originalHtml = btn.innerHTML;
       btn.disabled = true; updateSheetStatusUI('syncing');
       try {
@@ -1163,8 +1164,26 @@
           b.images = newBatchImgs; b.originalImages = newOrigImgs; b.imageUrl = newBatchImgs[0] || "";
           batchGalleries[bIdx] = b;
         }
+        for (let eIdx = 0; eIdx < expenses.length; eIdx++) {
+          const ex = expenses[eIdx];
+          if (Array.isArray(ex.images) && ex.images.length) {
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Chi ${eIdx + 1}/${expenses.length}...`;
+            const nextExpImgs = [];
+            for (let k = 0; k < ex.images.length; k++) {
+              const imgSrc = ex.images[k];
+              if (imgSrc.startsWith("data:image")) {
+                const upRes = await uploadExpenseImageToDrive(imgSrc, ex.title || "Chi_Tieu", `ChiTieu_${k + 1}_${Date.now()}.jpg`);
+                nextExpImgs.push(upRes.url);
+              } else {
+                nextExpImgs.push(imgSrc);
+              }
+            }
+            expenses[eIdx].images = nextExpImgs;
+          }
+        }
         await productsRef.set(products);
         await batchRef.set(batchGalleries);
+        await expensesRef.set(expenses);
         await pushToGoogleSheet(false);
         refreshUI(); updateSheetStatusUI('ok');
         alert("Hoàn tất! Đã tạo đủ thư mục và đồng bộ toàn bộ sản phẩm + ảnh lô hàng lên Google Drive.");
@@ -1297,6 +1316,30 @@
         if (data.status === "success" && data.url) return { url: data.url, folderUrl: data.folderUrl || "", uploadedToDrive: true };
         return { url: base64Str, folderUrl: "", uploadedToDrive: false };
       } catch (e) { return { url: base64Str, folderUrl: "", uploadedToDrive: false }; }
+    }
+
+    async function uploadExpenseImageToDrive(base64Str, expenseTitle, fileName) {
+      if (!googleSheetUrl) return { url: base64Str, folderUrl: "", uploadedToDrive: false };
+      try {
+        const res = await fetch(googleSheetUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: "upload_expense_image",
+            expenseTitle: expenseTitle || "Chi_Tieu",
+            fileName: fileName || `ChiTieu_${Date.now()}.jpg`,
+            base64: base64Str,
+            mimeType: "image/jpeg"
+          })
+        });
+        const data = await res.json();
+        if (data.status === "success" && data.url) {
+          return { url: data.url, folderUrl: data.folderUrl || "", uploadedToDrive: true };
+        }
+        return { url: base64Str, folderUrl: "", uploadedToDrive: false };
+      } catch (e) {
+        return { url: base64Str, folderUrl: "", uploadedToDrive: false };
+      }
     }
 
     // TẢI ẢNH VỀ MÁY
@@ -1514,7 +1557,7 @@
 
     function getSellerSalesBreakdown() {
       const map = {};
-      let grandQty = 0, grandRev = 0, grandProfit = 0;
+      let grandQty = 0, grandRev = 0, grandGrossProfit = 0, grandExpense = 0;
 
       products.forEach((p, idx) => {
         const fin = calculateProductFinancials(p);
@@ -1529,6 +1572,8 @@
             soldQty: 0,
             soldRevenue: 0,
             soldCostAndFees: 0,
+            grossProfit: 0,
+            expenseTotal: 0,
             soldProfit: 0,
             items: []
           };
@@ -1539,6 +1584,7 @@
         entry.soldQty += fin.soldQty;
         entry.soldRevenue += fin.soldRevenue;
         entry.soldCostAndFees += (fin.soldCost + fin.soldFees);
+        entry.grossProfit += fin.soldProfit;
         entry.soldProfit += fin.soldProfit;
         entry.items.push({
           sku: p.sku || `T747-${String(idx + 1).padStart(3, '0')}`,
@@ -1550,11 +1596,39 @@
 
         grandQty += fin.soldQty;
         grandRev += fin.soldRevenue;
-        grandProfit += fin.soldProfit;
+        grandGrossProfit += fin.soldProfit;
       });
 
+      // Trừ thẳng khoản chi tiêu theo đúng Tên Người Mua
+      (expenses || []).forEach(ex => {
+        const amt = Number(ex.amount || 0);
+        if (amt <= 0) return;
+        const buyerName = (ex.note && ex.note.trim() !== "") ? ex.note.trim() : "Chưa ghi người mua";
+        const matchedKey = Object.keys(map).find(k => k.toLowerCase() === buyerName.toLowerCase());
+        const targetKey = matchedKey || buyerName;
+
+        if (!map[targetKey]) {
+          map[targetKey] = {
+            name: targetKey,
+            isUnassigned: !(ex.note && ex.note.trim() !== ""),
+            itemCount: 0,
+            soldQty: 0,
+            soldRevenue: 0,
+            soldCostAndFees: 0,
+            grossProfit: 0,
+            expenseTotal: 0,
+            soldProfit: 0,
+            items: []
+          };
+        }
+        map[targetKey].expenseTotal += amt;
+        map[targetKey].soldProfit -= amt;
+        grandExpense += amt;
+      });
+
+      const grandProfit = grandGrossProfit - grandExpense;
       const list = Object.values(map).sort((a, b) => b.soldProfit - a.soldProfit);
-      return { list, grandQty, grandRev, grandProfit };
+      return { list, grandQty, grandRev, grandGrossProfit, grandExpense, grandProfit };
     }
 
     function renderSellerNetSummaryCard() {
@@ -1585,11 +1659,10 @@
       const detBody = document.getElementById('sellerProductDetailBody');
 
       if (!list.length) {
-        sumBody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400 italic">Chưa có sản phẩm nào được bán (SL Đã Bán = 0).</td></tr>`;
+        sumBody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400 italic">Chưa có dữ liệu bán hàng hoặc chi tiêu.</td></tr>`;
         detBody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400 italic">Chưa có dữ liệu chi tiết.</td></tr>`;
       } else {
         sumBody.innerHTML = list.map(s => {
-          const share = grandProfit > 0 ? Math.max(0, Math.round((s.soldProfit / grandProfit) * 100)) : 0;
           return `
             <tr class="hover:bg-blue-50/40 transition">
               <td class="px-3 py-2.5 font-bold ${s.isUnassigned ? 'text-slate-400 italic' : 'text-slate-900'}">
@@ -1600,10 +1673,12 @@
                 <span class="text-[10px] text-slate-500 block">(SL: ${s.soldQty})</span>
               </td>
               <td class="px-2.5 py-2.5 text-right font-semibold text-emerald-700">${formatVND(s.soldRevenue)}</td>
-              <td class="px-2.5 py-2.5 text-right text-rose-500 font-medium">${formatVND(s.soldCostAndFees)}</td>
-              <td class="px-3 py-2.5 text-right font-black ${s.soldProfit >= 0 ? 'text-blue-600' : 'text-rose-600'}">${formatVND(s.soldProfit)}</td>
-              <td class="px-2.5 py-2.5 text-center">
-                <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[10px]">${share}%</span>
+              <td class="px-2.5 py-2.5 text-right text-slate-500 font-medium">${formatVND(s.soldCostAndFees)}</td>
+              <td class="px-2.5 py-2.5 text-right font-bold ${s.expenseTotal > 0 ? 'text-rose-600' : 'text-slate-300'}">
+                ${s.expenseTotal > 0 ? `-${formatVND(s.expenseTotal)}` : '0 ₫'}
+              </td>
+              <td class="px-3 py-2.5 text-right font-black text-xs sm:text-sm ${s.soldProfit >= 0 ? 'text-blue-600' : 'text-rose-600'}">
+                ${formatVND(s.soldProfit)}
               </td>
               <td class="px-2.5 py-2.5 text-center">
                 ${!s.isUnassigned ? `
@@ -2955,7 +3030,7 @@ async function handleReceiptImage(e) {
           const b64 = await compressImage(f, 1100, 0.82);
           if (googleSheetUrl) {
             const safeName = titleVal.replace(/[^a-zA-Z0-9\u00C0-\u1EF9]/g, "_").slice(0, 30);
-            const res = await uploadBase64ToDrive(b64, `ChiTieu_${safeName}`, `ChiTieu_${currentExpenseImages.length + 1}_${Date.now()}.jpg`);
+            const res = await uploadExpenseImageToDrive(b64, titleVal, `ChiTieu_${safeName}_${currentExpenseImages.length + 1}_${Date.now()}.jpg`);
             currentExpenseImages.push(res.url);
           } else {
             currentExpenseImages.push(b64);
@@ -3138,7 +3213,7 @@ async function handleReceiptImage(e) {
           <td class="px-3 py-2.5 align-middle">
             <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] bg-rose-50 text-rose-700 font-semibold border border-rose-200">${escapeHtml(item.category || "Chi phí khác")}</span>
           </td>
-          <td class="px-3 py-2.5 text-slate-500 text-[11px] max-w-[240px] truncate align-middle" title="${escapeHtml(item.note || "")}">${escapeHtml(item.note || "-")}</td>
+          <td class="px-3 py-2.5 align-middle">${item.note && item.note.trim() ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] bg-teal-50 text-teal-700 font-bold border border-teal-200"><i class="fa-solid fa-user text-[9px]"></i>${escapeHtml(item.note.trim())}</span>` : `<span class="text-[10px] text-slate-300 italic">Chưa ghi</span>`}</td>
           <td class="px-3 py-2.5 text-right font-black text-rose-600 text-xs sm:text-sm whitespace-nowrap align-middle">-${formatVND(item.amount)}</td>
           <td class="px-3 py-2.5 text-center align-middle">
             ${isEditable ? `
