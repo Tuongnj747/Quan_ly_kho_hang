@@ -405,6 +405,7 @@
           <table class="w-full text-left text-xs text-slate-600 min-w-[680px] sm:min-w-full">
             <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 uppercase font-semibold text-[10px] sm:text-[11px] sticky top-0 z-20">
               <tr>
+                <th class="px-2.5 py-2.5 text-center w-24 sm:w-28">Hình Ảnh</th>
                 <th class="px-3 py-2.5 w-28">Ngày Chi</th>
                 <th class="px-3 py-2.5">Tên Đồ / Nội Dung Chi Tiêu</th>
                 <th class="px-3 py-2.5">Phân Loại Chi</th>
@@ -423,8 +424,8 @@
 
   <!-- MODAL THÊM / SỬA KHOẢN CHI TIÊU -->
   <div id="expenseModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-50">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-rose-50">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[94vh] flex flex-col">
+      <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-rose-50 shrink-0">
         <div class="flex items-center gap-2">
           <div class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-wallet"></i></div>
           <div>
@@ -434,7 +435,7 @@
         </div>
         <button onclick="closeExpenseModal()" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <form id="expenseForm" onsubmit="handleSaveExpense(event)" class="p-4 space-y-3 text-xs">
+      <form id="expenseForm" onsubmit="handleSaveExpense(event)" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
         <input type="hidden" id="expenseEditId">
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Tên đồ đã mua / Nội dung chi (*)</label>
@@ -461,12 +462,23 @@
           </select>
         </div>
         <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-semibold text-slate-700"><i class="fa-regular fa-images text-rose-600 mr-1"></i> Hình ảnh hóa đơn / đồ đã mua (Tối đa 10 ảnh)</label>
+            <span id="expenseImgCountText" class="text-[10px] font-bold text-rose-600">0/10 ảnh</span>
+          </div>
+          <input type="file" id="expenseImagesInput" multiple accept="image/*" onchange="handleExpenseImagesUpload(event)" class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100 cursor-pointer w-full">
+          <p id="expenseImgUploadStatus" class="text-[10px] text-rose-600 font-semibold hidden mt-1"><i class="fa-solid fa-cloud-arrow-up fa-bounce mr-1"></i> Đang tải ảnh chi tiêu lên Google Drive...</p>
+          <div id="expensePreviewImagesContainer" class="flex flex-wrap gap-2 mt-2 min-h-[60px] max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-lg border border-dashed border-slate-200 items-center">
+            <span class="text-[10px] text-slate-400 italic mx-auto">Chưa chọn ảnh nào (Tối đa 10 ảnh)</span>
+          </div>
+        </div>
+        <div>
           <label class="block font-semibold text-slate-700 mb-1">Ghi chú chi tiết (nơi mua, số lượng...)</label>
           <textarea id="expenseNote" rows="2" placeholder="VD: Trích từ tiền bán đơn Shopee..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-rose-500 outline-none"></textarea>
         </div>
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 shrink-0">
           <button type="button" onclick="closeExpenseModal()" class="px-3.5 py-1.5 border border-slate-200 rounded-lg font-medium hover:bg-slate-50">Hủy</button>
-          <button type="submit" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold shadow-sm transition">Lưu Khoản Chi</button>
+          <button type="submit" id="btnSubmitExpense" class="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold shadow-sm transition">Lưu Khoản Chi</button>
         </div>
       </form>
     </div>
@@ -2896,11 +2908,75 @@ async function handleReceiptImage(e) {
       document.getElementById('videoViewerModal').classList.remove('flex');
     }
 
-    // QUẢN LÝ CHI TIÊU (TRỪ VÀO PHÍ & LỢI NHUẬN RÒNG)
+    // QUẢN LÝ CHI TIÊU (TRỪ VÀO PHÍ & LỢI NHUẬN RÒNG + TỐI ĐA 10 ẢNH)
+    let currentExpenseImages = [];
+    let deletedExpenseDriveUrls = [];
+
+    function renderExpenseImagePreviews() {
+      const box = document.getElementById('expensePreviewImagesContainer');
+      const countEl = document.getElementById('expenseImgCountText');
+      if (countEl) countEl.innerText = `${currentExpenseImages.length}/10 ảnh`;
+      if (!box) return;
+      box.innerHTML = currentExpenseImages.length ? currentExpenseImages.map((src, i) => `
+        <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-rose-200 bg-white shadow-sm">
+          <img src="${getOptimizedThumbUrl(src, 200)}" class="w-full h-full object-cover">
+          <span class="absolute top-0.5 left-0.5 bg-slate-900/75 text-white text-[8px] font-bold px-1 rounded">#${i + 1}</span>
+          ${src.startsWith('http') ? `<span class="absolute bottom-0.5 left-0.5 bg-emerald-600/90 text-white text-[7px] px-1 rounded">Drive</span>` : ''}
+          <button type="button" onclick="removeExpenseImage(${i})" class="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px] shadow-sm" title="Xóa ảnh">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `).join('') : `<span class="text-[10px] text-slate-400 italic mx-auto">Chưa chọn ảnh nào (Tối đa 10 ảnh)</span>`;
+    }
+
+    function removeExpenseImage(idx) {
+      const u = currentExpenseImages[idx];
+      if (u && u.startsWith("http")) deletedExpenseDriveUrls.push(u);
+      currentExpenseImages.splice(idx, 1);
+      renderExpenseImagePreviews();
+    }
+
+    async function handleExpenseImagesUpload(e) {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      const rem = 10 - currentExpenseImages.length;
+      if (rem <= 0) { alert("Tối đa 10 ảnh cho mỗi khoản chi tiêu!"); e.target.value = ''; return; }
+      if (files.length > rem) alert(`Chỉ lấy thêm ${rem} ảnh (tối đa 10 ảnh/khoản chi)!`);
+
+      const titleVal = document.getElementById('expenseTitle').value.trim() || "Chi_Tieu";
+      const st = document.getElementById('expenseImgUploadStatus');
+      const btn = document.getElementById('btnSubmitExpense');
+      st.classList.remove('hidden');
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+
+      try {
+        for (const f of files.slice(0, rem)) {
+          const b64 = await compressImage(f, 1100, 0.82);
+          if (googleSheetUrl) {
+            const safeName = titleVal.replace(/[^a-zA-Z0-9\u00C0-\u1EF9]/g, "_").slice(0, 30);
+            const res = await uploadBase64ToDrive(b64, `ChiTieu_${safeName}`, `ChiTieu_${currentExpenseImages.length + 1}_${Date.now()}.jpg`);
+            currentExpenseImages.push(res.url);
+          } else {
+            currentExpenseImages.push(b64);
+          }
+        }
+      } finally {
+        st.classList.add('hidden');
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+        renderExpenseImagePreviews();
+        e.target.value = '';
+      }
+    }
+
     function openExpenseModal(editId = "") {
       if (!isEditable) { alert("Vui lòng mở khóa mã PIN chỉnh sửa trước!"); return; }
       document.getElementById('expenseForm').reset();
       document.getElementById('expenseEditId').value = editId;
+      currentExpenseImages = [];
+      deletedExpenseDriveUrls = [];
+
       if (editId) {
         const item = expenses.find(x => x.id === editId);
         if (item) {
@@ -2910,11 +2986,13 @@ async function handleReceiptImage(e) {
           document.getElementById('expenseDate').value = item.date || "";
           document.getElementById('expenseCategory').value = item.category || "Mua dụng cụ / Thiết bị";
           document.getElementById('expenseNote').value = item.note || "";
+          currentExpenseImages = Array.isArray(item.images) ? [...item.images.slice(0, 10)] : [];
         }
       } else {
         document.getElementById('expenseModalTitle').innerText = "Thêm Khoản Chi Tiêu Mới";
         document.getElementById('expenseDate').value = new Date().toISOString().split('T')[0];
       }
+      renderExpenseImagePreviews();
       document.getElementById('expenseModal').classList.remove('hidden');
       document.getElementById('expenseModal').classList.add('flex');
     }
@@ -2934,13 +3012,18 @@ async function handleReceiptImage(e) {
         amount: Math.max(0, parseFloat(document.getElementById('expenseAmount').value) || 0),
         date: document.getElementById('expenseDate').value || new Date().toISOString().split('T')[0],
         category: document.getElementById('expenseCategory').value || "Mua dụng cụ / Thiết bị",
-        note: document.getElementById('expenseNote').value.trim()
+        note: document.getElementById('expenseNote').value.trim(),
+        images: currentExpenseImages.slice(0, 10)
       };
       if (editId) {
         const idx = expenses.findIndex(x => x.id === editId);
         if (idx !== -1) expenses[idx] = itemData;
       } else {
         expenses.unshift(itemData);
+      }
+      if (googleSheetUrl && deletedExpenseDriveUrls.length) {
+        deletedExpenseDriveUrls.forEach(u => deleteFileFromDrive(u));
+        deletedExpenseDriveUrls = [];
       }
       expensesRef.set(expenses);
       closeExpenseModal();
@@ -2953,11 +3036,32 @@ async function handleReceiptImage(e) {
       const item = expenses.find(x => x.id === id);
       if (!item) return;
       if (confirm(`Xóa khoản chi "${item.title}" (${formatVND(item.amount)})?`)) {
+        if (googleSheetUrl && Array.isArray(item.images)) {
+          item.images.forEach(u => { if (u && u.startsWith("http")) deleteFileFromDrive(u); });
+        }
         expenses = expenses.filter(x => x.id !== id);
         expensesRef.set(expenses);
         refreshUI();
         if (googleSheetUrl) pushToGoogleSheet(false);
       }
+    }
+
+    function viewExpenseImages(id) {
+      const item = expenses.find(x => x.id === id);
+      if (!item || !Array.isArray(item.images) || !item.images.length) return;
+      viewerActiveImages = [...item.images];
+      viewerActiveBaseName = `ChiTieu_${item.title || "Anh"}`;
+      document.getElementById('viewerTitle').innerText = `${item.title} (${item.images.length} ảnh)`;
+      document.getElementById('viewerMainImg').src = item.images[0];
+      updateViewerCopyButton(item.images[0]);
+      const dl = document.getElementById('btnDownloadAllViewer');
+      dl.classList.remove('hidden');
+      dl.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải tất cả (${item.images.length})`;
+      document.getElementById('viewerThumbnails').innerHTML = item.images.length > 1
+        ? item.images.map((img, i) => `<img src="${getOptimizedThumbUrl(img, 180)}" onclick="selectViewerImageByIndex(${i})" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-slate-200 hover:border-rose-500 cursor-pointer">`).join('')
+        : "";
+      document.getElementById('imageViewerModal').classList.remove('hidden');
+      document.getElementById('imageViewerModal').classList.add('flex');
     }
 
     function resetExpenseFilters() {
@@ -3013,20 +3117,30 @@ async function handleReceiptImage(e) {
       });
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400 text-xs">Chưa có khoản chi tiêu nào.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400 text-xs">Chưa có khoản chi tiêu nào.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(item => `
+      tbody.innerHTML = filtered.map(item => {
+        const imgs = Array.isArray(item.images) ? item.images : [];
+        const imgCellHtml = imgs.length ? `
+          <div class="relative cursor-pointer inline-block group" onclick="viewExpenseImages('${item.id}')">
+            <img src="${getOptimizedThumbUrl(imgs[0], 200)}" loading="lazy" decoding="async" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-rose-200 shadow-sm group-hover:scale-105 group-hover:border-rose-400 transition bg-slate-100">
+            ${imgs.length > 1 ? `<span class="absolute -bottom-1.5 -right-1.5 bg-slate-900/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-white">+${imgs.length - 1}</span>` : ''}
+          </div>
+        ` : `<div class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-100 border border-dashed border-slate-200 flex items-center justify-center text-slate-300 mx-auto"><i class="fa-regular fa-image text-base"></i></div>`;
+
+        return `
         <tr class="hover:bg-rose-50/30 transition">
-          <td class="px-3 py-2.5 font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(item.date || "")}</td>
-          <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(item.title)}</td>
-          <td class="px-3 py-2.5">
+          <td class="px-2.5 py-2 text-center align-middle">${imgCellHtml}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-700 whitespace-nowrap align-middle">${escapeHtml(item.date || "")}</td>
+          <td class="px-3 py-2.5 font-bold text-slate-900 align-middle">${escapeHtml(item.title)}</td>
+          <td class="px-3 py-2.5 align-middle">
             <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] bg-rose-50 text-rose-700 font-semibold border border-rose-200">${escapeHtml(item.category || "Chi phí khác")}</span>
           </td>
-          <td class="px-3 py-2.5 text-slate-500 text-[11px] max-w-[240px] truncate" title="${escapeHtml(item.note || "")}">${escapeHtml(item.note || "-")}</td>
-          <td class="px-3 py-2.5 text-right font-black text-rose-600 text-xs sm:text-sm whitespace-nowrap">-${formatVND(item.amount)}</td>
-          <td class="px-3 py-2.5 text-center">
+          <td class="px-3 py-2.5 text-slate-500 text-[11px] max-w-[240px] truncate align-middle" title="${escapeHtml(item.note || "")}">${escapeHtml(item.note || "-")}</td>
+          <td class="px-3 py-2.5 text-right font-black text-rose-600 text-xs sm:text-sm whitespace-nowrap align-middle">-${formatVND(item.amount)}</td>
+          <td class="px-3 py-2.5 text-center align-middle">
             ${isEditable ? `
               <div class="flex items-center justify-center gap-1">
                 <button onclick="openExpenseModal('${item.id}')" class="p-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-600 rounded-lg text-xs" title="Sửa"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -3035,7 +3149,7 @@ async function handleReceiptImage(e) {
             ` : `<span class="text-[10px] text-slate-300">-</span>`}
           </td>
         </tr>
-      `).join('');
+      `;}).join('');
     }
 
     // XUẤT CSV
