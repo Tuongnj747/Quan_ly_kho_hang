@@ -68,6 +68,23 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     input, select, button, textarea { touch-action: manipulation; }
     #imageEditorCanvas { touch-action: none; cursor: crosshair; }
+    /* Cố định cột hình ảnh bên trái khi vuốt ngang trên điện thoại */
+    .sticky-img-th {
+      position: sticky;
+      left: 0;
+      z-index: 30;
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.14);
+    }
+    .sticky-img-td {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      background-color: #ffffff;
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.10);
+    }
+    tr:hover .sticky-img-td {
+      background-color: #f8fafc;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased h-screen overflow-hidden">
@@ -255,7 +272,7 @@
           <table class="w-full text-left text-xs text-slate-600 min-w-[1180px] sm:min-w-full">
             <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 uppercase font-semibold text-[10px] sm:text-[11px] sticky top-0 z-20 shadow-sm">
               <tr>
-                <th class="px-2 sm:px-3 py-2.5 text-center w-28 sm:w-32 bg-slate-100">Ảnh SP</th>
+                <th class="px-2 sm:px-3 py-2.5 text-center w-24 sm:w-32 bg-slate-100 sticky-img-th">Ảnh SP</th>
                 <th class="px-2 py-2.5 text-center w-20 sm:w-24 bg-slate-100">Video SP</th>
                 <th class="px-2 py-2.5 text-center w-20 sm:w-24 bg-slate-100">Bill GD</th>
                 <th class="px-3 sm:px-4 py-2.5 bg-slate-100">Sản Phẩm & Kỹ Thuật</th>
@@ -405,7 +422,7 @@
           <table class="w-full text-left text-xs text-slate-600 min-w-[680px] sm:min-w-full">
             <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 uppercase font-semibold text-[10px] sm:text-[11px] sticky top-0 z-20">
               <tr>
-                <th class="px-2.5 py-2.5 text-center w-24 sm:w-28">Hình Ảnh</th>
+                <th class="px-2.5 py-2.5 text-center w-20 sm:w-28 bg-slate-100 sticky-img-th">Hình Ảnh</th>
                 <th class="px-3 py-2.5 w-28">Ngày Chi</th>
                 <th class="px-3 py-2.5">Tên Đồ / Nội Dung Chi Tiêu</th>
                 <th class="px-3 py-2.5">Phân Loại Chi</th>
@@ -1921,7 +1938,7 @@
         </div>`;
 
         return `<tr class="hover:bg-slate-50/90 transition border-b border-slate-100">
-          <td class="px-2 py-2.5 text-center align-middle">${imgHtml}</td>
+          <td class="px-2 py-2.5 text-center align-middle sticky-img-td">${imgHtml}</td>
           <td class="px-2 py-2.5 text-center align-middle">${videoHtml}</td>
           <td class="px-2 py-2.5 text-center align-middle">${billHtml}</td>
           <td class="px-3 sm:px-4 py-2.5 align-middle">
@@ -3207,7 +3224,7 @@ async function handleReceiptImage(e) {
 
         return `
         <tr class="hover:bg-rose-50/30 transition">
-          <td class="px-2.5 py-2 text-center align-middle">${imgCellHtml}</td>
+          <td class="px-2.5 py-2 text-center align-middle sticky-img-td">${imgCellHtml}</td>
           <td class="px-3 py-2.5 font-semibold text-slate-700 whitespace-nowrap align-middle">${escapeHtml(item.date || "")}</td>
           <td class="px-3 py-2.5 font-bold text-slate-900 align-middle">${escapeHtml(item.title)}</td>
           <td class="px-3 py-2.5 align-middle">
