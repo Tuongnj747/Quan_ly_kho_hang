@@ -720,12 +720,23 @@
             </button>
           </div>
 
-          <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 border-t border-indigo-200/60">
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 rounded-lg text-[11px] font-semibold cursor-pointer transition shrink-0">
-              <i class="fa-solid fa-camera"></i> Chọn ảnh để AI đọc (không cần nhập tên trước)
-              <input type="file" id="aiQuickImageInput" accept="image/*" multiple onchange="handleAiQuickImageSelect(event)" class="hidden">
-            </label>
-            <input type="text" id="aiExtraHint" placeholder="Gợi ý thêm cho AI nếu tem mờ (VD: van 24VDC, xilanh hành trình 50mm)..." class="flex-1 px-2.5 py-1 text-[11px] border border-indigo-200 rounded-lg bg-white outline-none focus:ring-1 focus:ring-indigo-500">
+          <div class="space-y-2 pt-1 border-t border-indigo-200/60">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 rounded-lg text-[11px] font-semibold cursor-pointer transition shrink-0">
+                <i class="fa-solid fa-camera"></i> Tải ảnh lên cho AI (Tối đa 5 ảnh)
+                <input type="file" id="aiQuickImageInput" accept="image/*" multiple onchange="handleAiQuickImageSelect(event)" class="hidden">
+              </label>
+              <input type="text" id="aiExtraHint" placeholder="Gợi ý thêm cho AI nếu tem mờ (VD: van 24VDC, xilanh hành trình 50mm)..." class="flex-1 px-2.5 py-1 text-[11px] border border-indigo-200 rounded-lg bg-white outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+            <div id="aiUploadedPreviewBox" class="p-2 bg-white/90 rounded-lg border border-dashed border-indigo-200 min-h-[58px] space-y-1">
+              <div class="flex items-center justify-between text-[10px] text-indigo-800 font-semibold">
+                <span><i class="fa-solid fa-images mr-1"></i> Ảnh đang chờ AI phân tích (chỉ chạy khi bấm "AI Phân Tích Ảnh"):</span>
+                <span id="aiPendingCountText" class="font-bold text-indigo-600">0/5 ảnh</span>
+              </div>
+              <div id="aiPendingThumbnails" class="flex flex-wrap gap-2 items-center pt-0.5">
+                <span class="text-[10px] text-slate-400 italic">Chưa tải ảnh nào cho AI</span>
+              </div>
+            </div>
           </div>
 
           <div id="aiAnalyzeStatus" class="hidden text-[11px] font-semibold text-indigo-700 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-200 flex items-center gap-2">
@@ -2212,27 +2223,68 @@
     }
     function readFileAsDataUrl(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
 
-    let currentImageBase64Cache = []; // Lưu bản Base64 tạm để AI đọc ngay lập tức mà không bị chặn CORS từ Drive
+    let aiPendingImages = []; // Danh sách ảnh dành riêng cho AI phân tích
 
+    function renderAiPendingPreviews() {
+      const box = document.getElementById('aiPendingThumbnails');
+      const cnt = document.getElementById('aiPendingCountText');
+      if (cnt) cnt.innerText = `${aiPendingImages.length}/5 ảnh`;
+      if (!box) return;
+      if (!aiPendingImages.length) {
+        box.innerHTML = `<span class="text-[10px] text-slate-400 italic">Chưa tải ảnh nào cho AI</span>`;
+        return;
+      }
+      box.innerHTML = aiPendingImages.map((b64, i) => `
+        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-indigo-300 bg-slate-100 shadow-sm">
+          <img src="${b64}" class="w-full h-full object-cover">
+          <span class="absolute bottom-0.5 left-0.5 bg-slate-900/75 text-white text-[8px] font-bold px-1 rounded">#${i + 1}</span>
+          <button type="button" onclick="removeAiPendingImage(${i})" class="absolute top-0.5 right-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px] shadow-sm" title="Xóa ảnh AI này">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function removeAiPendingImage(i) {
+      aiPendingImages.splice(i, 1);
+      renderAiPendingPreviews();
+    }
+
+    // Chỉ tải ảnh lên ô AI, KHÔNG tự động gọi phân tích — phải bấm nút "AI Phân Tích Ảnh"
     async function handleAiQuickImageSelect(e) {
       const files = Array.from(e.target.files);
       if (!files.length) return;
-      const rem = 5 - currentImages.length;
-      if (rem <= 0) { alert("Đã đủ tối đa 5 ảnh sản phẩm!"); e.target.value = ''; return; }
+      const rem = 5 - aiPendingImages.length;
+      if (rem <= 0) {
+        alert("Chỉ được tải tối đa 5 ảnh cho AI phân tích!");
+        e.target.value = '';
+        return;
+      }
+      if (files.length > rem) {
+        alert(`Chỉ thêm được tối đa ${rem} ảnh nữa cho AI (tối đa 5 ảnh).`);
+      }
 
       const st = document.getElementById('aiAnalyzeStatus');
       const stText = document.getElementById('aiAnalyzeStatusText');
       st.classList.remove('hidden');
-      stText.innerText = "Đang nén ảnh và chuẩn bị phân tích bằng AI...";
+      stText.innerHTML = `<span class="text-indigo-700">Đang nén ảnh cho AI... Hãy bấm nút <b>AI Phân Tích Ảnh</b> khi sẵn sàng.</span>`;
 
       for (const f of files.slice(0, rem)) {
         const b64 = await compressImage(f, 1200, 0.85);
-        currentImages.push(b64);
-        currentImageBase64Cache.push(b64);
+        aiPendingImages.push(b64);
       }
-      renderImagePreviews();
+
+      renderAiPendingPreviews();
       e.target.value = '';
-      await analyzeProductWithAI();
+    }
+
+    // Kéo thả hoặc bấm mũi tên trái/phải đổi thứ tự ảnh sản phẩm
+    function swapProductImages(fromIdx, toIdx) {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= currentImages.length || toIdx >= currentImages.length) return;
+      const temp = currentImages[fromIdx];
+      currentImages[fromIdx] = currentImages[toIdx];
+      currentImages[toIdx] = temp;
+      renderImagePreviews();
     }
 
     async function handleMultipleImages(e) {
@@ -2244,7 +2296,6 @@
       st.classList.remove('hidden'); btn.disabled = true; btn.classList.add('opacity-50');
       for (const f of files.slice(0, rem)) {
         const b64 = await compressImage(f, 1200, 0.85);
-        currentImageBase64Cache.push(b64);
         if (prodName && googleSheetUrl) {
           const res = await uploadBase64ToDrive(b64, prodName, `Anh_SP_${Date.now()}.jpg`);
           currentImages.push(res.url); if (res.folderUrl) currentFolderUrl = res.folderUrl;
@@ -2261,10 +2312,23 @@
         alert("Vui lòng gắn Link Google Apps Script (nút Link Sheet/Drive) và cấu hình GEMINI_API_KEY trong Apps Script trước!");
         return;
       }
-      if (!currentImages.length && !currentImageBase64Cache.length) {
-        alert("Vui lòng chọn ít nhất 1 ảnh sản phẩm (chụp rõ tem/mã thiết bị) để AI phân tích!");
+      if (!aiPendingImages.length) {
+        alert("Vui lòng tải ít nhất 1 ảnh vào ô AI trước khi bấm AI Phân Tích Ảnh!");
         return;
       }
+
+      const isEditingExisting = document.getElementById('editIndex').value !== "";
+      // Lần đầu tạo sản phẩm: tự động đưa ảnh AI xuống ô Hình ảnh sản phẩm (nếu chưa có ảnh).
+      // Lần 2 (chỉnh sửa): nếu ô Hình ảnh sản phẩm đã có ảnh thì KHÔNG tự động điền ảnh mới xuống dưới.
+      if (!isEditingExisting && currentImages.length === 0) {
+        currentImages = [...aiPendingImages.slice(0, 5)];
+        renderImagePreviews();
+      }
+
+      // Xóa thông số kỹ thuật, ưu điểm, nhược điểm cũ trước khi điền thông tin mới
+      document.getElementById('prodSpecs').value = "";
+      document.getElementById('prodPros').value = "";
+      document.getElementById('prodCons').value = "";
 
       const btn = document.getElementById('btnAiAnalyzeProduct');
       const st = document.getElementById('aiAnalyzeStatus');
@@ -2274,11 +2338,10 @@
       btn.disabled = true;
       btn.classList.add('opacity-60');
       st.classList.remove('hidden');
-      stText.innerText = "Gemini AI đang quan sát hình ảnh, đọc mã tem & tra cứu thông số kỹ thuật...";
+      stText.innerText = "Gemini AI đang quan sát hình ảnh, đọc mã tem & cập nhật thông số mới...";
 
       try {
-        // Ưu tiên gửi ảnh Base64 vừa chọn (tối đa 3 ảnh đầu để tốc độ phản hồi nhanh nhất)
-        const payloadImages = (currentImageBase64Cache.length > 0 ? currentImageBase64Cache : currentImages).slice(0, 3);
+        const payloadImages = aiPendingImages.slice(0, 3);
         const existingCategories = Array.from(new Set(products.map(p => (p.category || "").trim()).filter(Boolean)));
 
         const res = await fetch(googleSheetUrl, {
@@ -2304,7 +2367,11 @@
           if (ai.pros) document.getElementById('prodPros').value = ai.pros;
           if (ai.cons) document.getElementById('prodCons').value = ai.cons;
 
-          stText.innerHTML = `<span class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i> AI đã nhận diện xong: <b>${escapeHtml(ai.name || "Thiết bị")}</b>! Bạn hãy kiểm tra lại và nhập giá nhập / giá bán.</span>`;
+          const imgNote = (!isEditingExisting && currentImages.length > 0)
+            ? "Đã tự động điền ảnh vào ô Hình ảnh sản phẩm."
+            : (currentImages.length > 0 ? "Ô Hình ảnh sản phẩm đã có ảnh nên giữ nguyên ảnh hiện tại." : "");
+
+          stText.innerHTML = `<span class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i> AI đã cập nhật thông số mới cho <b>${escapeHtml(ai.name || "Thiết bị")}</b>! ${imgNote}</span>`;
         } else {
           throw new Error(data.message || "Không nhận được phản hồi hợp lệ từ AI");
         }
@@ -2389,17 +2456,40 @@ async function handleReceiptImage(e) {
     }
     function removeImage(i) { const u = currentImages[i]; if (u && u.startsWith("http")) deletedDriveUrls.push(u); currentImages.splice(i, 1); renderImagePreviews(); }
     function removeReceiptImage() { if (currentReceiptImage && currentReceiptImage.startsWith("http")) deletedDriveUrls.push(currentReceiptImage); currentReceiptImage = ""; renderReceiptPreview(); }
+    let draggedProdImgIdx = null;
+
     function renderImagePreviews() {
       const c = document.getElementById('previewImagesContainer');
       document.getElementById('imgCountText').innerText = `${currentImages.length}/5 ảnh`;
-      c.innerHTML = currentImages.length ? currentImages.map((src, i) => `<div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-slate-300 shadow-sm"><img src="${src}" class="w-full h-full object-cover">${src.startsWith('http') ? `<span class="absolute bottom-0.5 left-0.5 bg-emerald-600/90 text-white text-[7px] px-1 rounded">Drive</span>` : ''}<button type="button" onclick="removeImage(${i})" class="absolute top-1 right-1 bg-rose-600 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px]"><i class="fa-solid fa-xmark"></i></button></div>`).join('') : `<span class="text-[10px] text-slate-400 italic mx-auto">Chưa chọn ảnh nào</span>`;
+      if (!currentImages.length) {
+        c.innerHTML = `<span class="text-[10px] text-slate-400 italic mx-auto">Chưa chọn ảnh nào</span>`;
+        return;
+      }
+      c.innerHTML = currentImages.map((src, i) => `
+        <div draggable="true"
+             ondragstart="draggedProdImgIdx=${i}"
+             ondragover="event.preventDefault()"
+             ondrop="if(draggedProdImgIdx!==null){ swapProductImages(draggedProdImgIdx, ${i}); draggedProdImgIdx=null; }"
+             class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-slate-300 bg-white shadow-sm cursor-grab active:cursor-grabbing group">
+          <img src="${src}" class="w-full h-full object-cover pointer-events-none">
+          <span class="absolute top-1 left-1 bg-slate-900/75 text-white text-[8px] font-bold px-1 rounded">#${i + 1}</span>
+          ${src.startsWith('http') ? `<span class="absolute top-1 left-6 bg-emerald-600/90 text-white text-[7px] px-1 rounded">Drive</span>` : ''}
+          <button type="button" onclick="removeImage(${i})" class="absolute top-1 right-1 bg-rose-600 hover:bg-rose-700 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px] shadow-sm" title="Xóa ảnh">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          <div class="absolute bottom-0.5 inset-x-0.5 flex items-center justify-between gap-0.5">
+            <button type="button" onclick="swapProductImages(${i}, ${i - 1})" ${i === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900/80 hover:bg-blue-600 text-white text-[9px] disabled:opacity-30" title="Chuyển sang trái"><i class="fa-solid fa-chevron-left"></i></button>
+            <button type="button" onclick="swapProductImages(${i}, ${i + 1})" ${i === currentImages.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900/80 hover:bg-blue-600 text-white text-[9px] disabled:opacity-30" title="Chuyển sang phải"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+        </div>
+      `).join('');
     }
     function openModal() {
       if (!isEditable) { alert("Bạn cần mở khóa quyền chỉnh sửa trước!"); return; }
       const nextSku = getNextFixedSku(products);
       document.getElementById('editIndex').value = ""; document.getElementById('oldProdName').value = ""; document.getElementById('prodSku').value = nextSku;
       document.getElementById('productForm').reset();
-      currentImages = []; currentImageBase64Cache = []; currentVideos = []; currentReceiptImage = ""; currentFolderUrl = ""; deletedDriveUrls = [];
+      currentImages = []; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = []; currentReceiptImage = ""; currentFolderUrl = ""; deletedDriveUrls = [];
       renderImagePreviews(); renderVideoPreviews(); renderReceiptPreview(); validateProductNameDuplicate();
       document.getElementById('modalTitle').innerText = "Thêm Sản Phẩm Mới"; document.getElementById('modalSkuDisplay').innerText = `Mã SKU cố định mới: ${nextSku}`;
       document.getElementById('prodSoldQty').value = "0"; document.getElementById('prodStockQty').value = "0"; document.getElementById('prodStatus').value = "Chờ xác nhận";
@@ -2417,7 +2507,7 @@ async function handleReceiptImage(e) {
       document.getElementById('prodSoldQty').value = p.soldQty; document.getElementById('prodStockQty').value = p.stockQty; document.getElementById('prodPlatform').value = p.platform;
       document.getElementById('prodCost').value = p.cost; document.getElementById('prodPrice').value = p.price; document.getElementById('prodTaxRate').value = p.taxRate || 0;
       document.getElementById('prodPlatformFee').value = p.platformFee || 0; document.getElementById('prodOtherFee').value = p.otherFee || 0; document.getElementById('prodStatus').value = p.status;
-      currentImages = [...(p.images || [])]; currentImageBase64Cache = []; currentVideos = [...(p.videos || [])]; currentReceiptImage = p.receiptImage || ""; currentFolderUrl = p.driveFolderUrl || ""; deletedDriveUrls = [];
+      currentImages = [...(p.images || [])]; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = [...(p.videos || [])]; currentReceiptImage = p.receiptImage || ""; currentFolderUrl = p.driveFolderUrl || ""; deletedDriveUrls = [];
       renderImagePreviews(); renderVideoPreviews(); renderReceiptPreview(); validateProductNameDuplicate();
       document.getElementById('modalTitle').innerText = `Chỉnh Sửa: ${p.name}`; document.getElementById('modalSkuDisplay').innerText = `Mã SKU cố định: ${sku}`;
       document.getElementById('productModal').classList.remove('hidden'); document.getElementById('productModal').classList.add('flex');
@@ -2521,12 +2611,30 @@ async function handleReceiptImage(e) {
       renderBatchPreview();
     }
 
+    let draggedBatchImgIdx = null;
+
+    function swapBatchImages(fromIdx, toIdx) {
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= currentBatchImages.length || toIdx >= currentBatchImages.length) return;
+      const tmpImg = currentBatchImages[fromIdx];
+      currentBatchImages[fromIdx] = currentBatchImages[toIdx];
+      currentBatchImages[toIdx] = tmpImg;
+
+      const tmpOrig = currentBatchOriginalImages[fromIdx];
+      currentBatchOriginalImages[fromIdx] = currentBatchOriginalImages[toIdx];
+      currentBatchOriginalImages[toIdx] = tmpOrig;
+      renderBatchPreview();
+    }
+
     function renderBatchPreview() {
       const box = document.getElementById('batchPreviewContainer');
       document.getElementById('batchImgCountText').innerText = `${currentBatchImages.length}/20 ảnh`;
       box.innerHTML = currentBatchImages.length ? currentBatchImages.map((src, idx) => `
-        <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden border-2 border-indigo-200 bg-white shadow-sm">
-          <img src="${src}" class="w-full h-full object-cover">
+        <div draggable="true"
+             ondragstart="draggedBatchImgIdx=${idx}"
+             ondragover="event.preventDefault()"
+             ondrop="if(draggedBatchImgIdx!==null){ swapBatchImages(draggedBatchImgIdx, ${idx}); draggedBatchImgIdx=null; }"
+             class="relative w-24 h-28 sm:w-28 sm:h-32 rounded-xl overflow-hidden border-2 border-indigo-200 bg-white shadow-sm cursor-grab active:cursor-grabbing">
+          <img src="${src}" class="w-full h-full object-cover pointer-events-none">
           <span class="absolute top-1 left-1 bg-slate-900/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">#${idx + 1}</span>
           <span class="absolute top-1 right-6 ${src.startsWith('http') ? 'bg-emerald-600/90' : 'bg-amber-500/90'} text-white text-[8px] font-bold px-1 rounded">
             ${src.startsWith('http') ? 'Drive' : 'Local'}
@@ -2534,6 +2642,10 @@ async function handleReceiptImage(e) {
           <button type="button" onclick="removeBatchImage(${idx})" class="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center text-[9px] shadow-sm" title="Xóa ảnh này">
             <i class="fa-solid fa-xmark"></i>
           </button>
+          <div class="absolute bottom-6 inset-x-1 flex items-center justify-between gap-1">
+            <button type="button" onclick="swapBatchImages(${idx}, ${idx - 1})" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900/80 hover:bg-indigo-600 text-white text-[9px] disabled:opacity-30" title="Chuyển sang trái"><i class="fa-solid fa-chevron-left"></i></button>
+            <button type="button" onclick="swapBatchImages(${idx}, ${idx + 1})" ${idx === currentBatchImages.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded bg-slate-900/80 hover:bg-indigo-600 text-white text-[9px] disabled:opacity-30" title="Chuyển sang phải"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
           <button type="button" onclick="openImageEditor(${idx})" class="absolute bottom-1 inset-x-1 py-1 bg-indigo-600/95 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1">
             <i class="fa-solid fa-pen-nib"></i> Vẽ / Tẩy
           </button>
