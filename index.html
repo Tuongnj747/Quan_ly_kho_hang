@@ -56,7 +56,7 @@
 
       // Đăng ký Service Worker nếu chạy qua HTTPS (GitHub Pages) để hỗ trợ cài đặt App chuẩn
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js?v=2").catch(() => {});
       }
     })();
   </script>
@@ -68,22 +68,32 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     input, select, button, textarea { touch-action: manipulation; }
     #imageEditorCanvas { touch-action: none; cursor: crosshair; }
-    /* Cố định cột hình ảnh bên trái khi vuốt ngang trên điện thoại */
+    /* Cố định cột hình ảnh bên trái khi vuốt ngang trên điện thoại & App PWA */
     .sticky-img-th {
-      position: sticky;
-      left: 0;
-      z-index: 30;
+      position: -webkit-sticky !important;
+      position: sticky !important;
+      left: 0 !important;
+      z-index: 30 !important;
       box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.14);
     }
     .sticky-img-td {
-      position: sticky;
-      left: 0;
-      z-index: 10;
-      background-color: #ffffff;
+      position: -webkit-sticky !important;
+      position: sticky !important;
+      left: 0 !important;
+      z-index: 10 !important;
+      background-color: #ffffff !important;
       box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.10);
     }
     tr:hover .sticky-img-td {
-      background-color: #f8fafc;
+      background-color: #f8fafc !important;
+    }
+    @media (max-width: 767px) {
+      .sticky-img-th,
+      .sticky-img-td {
+        min-width: 82px !important;
+        max-width: 82px !important;
+        width: 82px !important;
+      }
     }
   </style>
 </head>

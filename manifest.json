@@ -1,7 +1,7 @@
 {
   "name": "Tuongnj747 - Quản Lý Kho & Đơn Hàng",
   "short_name": "Tuongnj747",
-  "description": "Quản lý sản phẩm khí nén, đơn hàng, lợi nhuận và đồng bộ Google Drive",
+  "description": "Quản lý sản phẩm khí nén, đơn hàng, lợi nhuận, chi tiêu và đồng bộ Google Drive",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
