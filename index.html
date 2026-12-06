@@ -268,11 +268,20 @@
               </select>
               <button onclick="toggleCompactStats()" id="btnToggleStats" class="sm:hidden px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-[10px] font-bold shrink-0"><i class="fa-solid fa-chevron-up"></i></button>
             </div>
-            <div class="flex items-center justify-between sm:justify-start gap-1 p-0.5 bg-slate-200/80 rounded-lg text-[11px] sm:text-xs font-semibold shrink-0 sm:order-1 overflow-x-auto no-scrollbar">
-              <button onclick="setTabFilter('ALL')" id="tab-all" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md bg-white text-slate-800 shadow-sm transition text-center whitespace-nowrap">Tất Cả</button>
-              <button onclick="setTabFilter('SOLD')" id="tab-sold" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Đã Bán (<span id="btn-count-sold">0</span>)</button>
-              <button onclick="setTabFilter('STOCK')" id="tab-stock" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Còn Tồn (<span id="btn-count-stock">0</span>)</button>
-              <button onclick="setTabFilter('LOW_STOCK')" id="tab-low-stock" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-rose-700 hover:bg-rose-50 transition text-center whitespace-nowrap" title="Các mã còn tồn 1-2 cái">Sắp Hết (<span id="btn-count-low">0</span>)</button>
+            <div class="flex items-center gap-1.5 shrink-0 sm:order-1 overflow-x-auto no-scrollbar">
+              <div class="flex items-center justify-between sm:justify-start gap-1 p-0.5 bg-slate-200/80 rounded-lg text-[11px] sm:text-xs font-semibold shrink-0">
+                <button onclick="setTabFilter('ALL')" id="tab-all" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md bg-white text-slate-800 shadow-sm transition text-center whitespace-nowrap">Tất Cả</button>
+                <button onclick="setTabFilter('SOLD')" id="tab-sold" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Đã Bán (<span id="btn-count-sold">0</span>)</button>
+                <button onclick="setTabFilter('STOCK')" id="tab-stock" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition text-center whitespace-nowrap">Còn Tồn (<span id="btn-count-stock">0</span>)</button>
+                <button onclick="setTabFilter('LOW_STOCK')" id="tab-low-stock" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-md text-rose-700 hover:bg-rose-50 transition text-center whitespace-nowrap" title="Các mã còn tồn 1-2 cái">Sắp Hết (<span id="btn-count-low">0</span>)</button>
+              </div>
+              <select id="filterStatus" onchange="currentTablePage=1; renderTable()" class="px-2 py-1 text-[11px] sm:text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700 outline-none focus:ring-1 focus:ring-blue-500 shrink-0" title="Lọc theo trạng thái đơn/kho">
+                <option value="ALL">Trạng thái: Tất cả</option>
+                <option value="Đã giao">Đã giao (0)</option>
+                <option value="Đang giao">Đang giao (0)</option>
+                <option value="Hết hàng">Hết hàng (0)</option>
+                <option value="Chờ xác nhận">Chờ xác nhận (0)</option>
+              </select>
             </div>
           </div>
         </div>
@@ -1590,6 +1599,22 @@
       document.getElementById('btn-count-stock').innerText = kI;
       const lowBadgeEl = document.getElementById('btn-count-low');
       if (lowBadgeEl) lowBadgeEl.innerText = lowCount;
+      const statusSel = document.getElementById('filterStatus');
+      if (statusSel) {
+        const curSt = statusSel.value;
+        const cDelivered = products.filter(p => p.status === 'Đã giao').length;
+        const cShipping = products.filter(p => p.status === 'Đang giao').length;
+        const cOut = products.filter(p => p.status === 'Hết hàng').length;
+        const cPending = products.filter(p => p.status === 'Chờ xác nhận').length;
+        statusSel.innerHTML = `
+          <option value="ALL">Trạng thái: Tất cả</option>
+          <option value="Đã giao">Đã giao (${cDelivered})</option>
+          <option value="Đang giao">Đang giao (${cShipping})</option>
+          <option value="Hết hàng">Hết hàng (${cOut})</option>
+          <option value="Chờ xác nhận">Chờ xác nhận (${cPending})</option>
+        `;
+        statusSel.value = curSt;
+      }
       const st = document.getElementById('summaryTitle'), sb = document.getElementById('summaryBadge');
       if (currentTabFilter === 'SOLD') {
         st.innerText = "Chi Tiết Đã Bán (Đã trừ chi tiêu)"; sb.className = "text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold"; sb.innerText = "Đã Bán";
@@ -1881,15 +1906,16 @@
 
     // BẢNG QUẢN LÝ BÁN HÀNG (PHÂN TRANG 30 SP + TỐI ƯU ẢNH MOBILE + SỬA NHANH BÁN/TỒN)
     function renderTable() {
-      const q = document.getElementById('searchInput').value.toLowerCase().trim(), plat = document.getElementById('filterPlatform').value, cat = document.getElementById('filterCategory').value;
+      const q = document.getElementById('searchInput').value.toLowerCase().trim(), plat = document.getElementById('filterPlatform').value, cat = document.getElementById('filterCategory').value, stFilter = document.getElementById('filterStatus')?.value || 'ALL';
       const filtered = products.map((p, i) => ({ ...p, originalIndex: i })).filter(p => {
         const sku = (p.sku || "").toLowerCase(), mQ = p.name.toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q) || (p.specs || "").toLowerCase().includes(q) || sku.includes(q) || (p.seller || "").toLowerCase().includes(q);
         const mP = plat === 'ALL' || p.platform === plat, mC = cat === 'ALL' || (p.category || "").trim() === cat;
+        const mS = stFilter === 'ALL' || p.status === stFilter;
         const mT = currentTabFilter === 'ALL'
           || (currentTabFilter === 'SOLD' ? p.soldQty > 0
           : currentTabFilter === 'STOCK' ? p.stockQty > 0
           : (p.stockQty > 0 && p.stockQty <= 2));
-        return mQ && mP && mC && mT;
+        return mQ && mP && mC && mS && mT;
       });
 
       const tbody = document.getElementById('productTableBody');
