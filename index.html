@@ -788,10 +788,13 @@
           <div id="previewVideosContainer" class="flex flex-wrap gap-2 min-h-[42px] p-2 bg-white rounded-lg border border-dashed border-purple-200 items-center"><span class="text-[10px] text-slate-400 italic mx-auto">Chưa có video nào (Khuyên dùng file ≤ 25MB)</span></div>
         </div>
         <div class="p-2.5 bg-blue-50/50 rounded-xl border border-blue-200/80">
-          <label class="block text-xs font-bold text-blue-900 mb-1"><i class="fa-solid fa-receipt text-blue-600 mr-1"></i> Hình ảnh giao dịch (Bill)</label>
-          <input type="file" id="prodReceiptInput" accept="image/*" onchange="handleReceiptImage(event)" class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer w-full">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-blue-900"><i class="fa-solid fa-receipt text-blue-600 mr-1"></i> Hình ảnh giao dịch (Bill - Tối đa 5 ảnh)</label>
+            <span id="receiptImgCountText" class="text-[10px] text-emerald-700 font-bold">0/5 bill</span>
+          </div>
+          <input type="file" id="prodReceiptInput" multiple accept="image/*" onchange="handleReceiptImage(event)" class="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer w-full">
           <p id="receiptUploadStatus" class="text-[10px] text-emerald-600 font-semibold hidden mt-1"><i class="fa-solid fa-cloud-arrow-up fa-bounce"></i> Đang tải ảnh Bill...</p>
-          <div id="receiptPreviewContainer" class="mt-2 min-h-[48px] flex items-center"><span class="text-[10px] text-slate-400 italic">Chưa có ảnh giao dịch</span></div>
+          <div id="receiptPreviewContainer" class="mt-2 min-h-[54px] flex flex-wrap gap-2 items-center"><span class="text-[10px] text-slate-400 italic">Chưa có ảnh giao dịch</span></div>
         </div>
         <div class="p-2.5 bg-amber-50/60 rounded-xl border border-amber-200/80 space-y-1.5">
           <span class="block text-xs font-bold text-slate-800"><i class="fa-solid fa-boxes-stacked text-amber-600 mr-1"></i> Quản lý số lượng tách biệt</span>
@@ -981,7 +984,7 @@
     const MASTER_PIN = "1216";
     const ADMIN_PIN = "121620";
     let products = [], batchGalleries = [], catalogFolders = [], expenses = [];
-    let currentImages = [], currentVideos = [], currentReceiptImage = "", currentFolderUrl = "";
+    let currentImages = [], currentVideos = [], currentReceiptImages = [], currentFolderUrl = "";
     let currentBatchImages = [], currentBatchOriginalImages = [], currentBatchFolderUrl = "";
     let deletedDriveUrls = [], currentTabFilter = 'ALL', currentView = 'management', activeConsultProduct = null;
     const ITEMS_PER_PAGE = 30;
@@ -1050,7 +1053,12 @@
         stockQty: Number(stockQty || 0),
         images: Array.isArray(p.images) ? p.images : [],
         videos: Array.isArray(p.videos) ? p.videos : [],
-        receiptImage: p.receiptImage || ""
+        receiptImages: Array.isArray(p.receiptImages) && p.receiptImages.length
+          ? p.receiptImages.slice(0, 5)
+          : (p.receiptImage ? [p.receiptImage] : []),
+        receiptImage: Array.isArray(p.receiptImages) && p.receiptImages.length
+          ? p.receiptImages[0]
+          : (p.receiptImage || "")
       };
     }
     function normalizeBatchItem(b) {
@@ -1187,10 +1195,20 @@
             } else updatedImages.push(imgSrc);
           }
           p.images = updatedImages;
-          if (p.receiptImage && p.receiptImage.startsWith("data:image")) {
-            const billRes = await uploadBase64ToDrive(p.receiptImage, p.name, `Bill_GD_${Date.now()}.jpg`);
-            p.receiptImage = billRes.url; if (billRes.folderUrl) p.driveFolderUrl = billRes.folderUrl;
+          const rawBills = Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages.slice(0, 5) : (p.receiptImage ? [p.receiptImage] : []);
+          const uploadedBills = [];
+          for (let bIdx = 0; bIdx < rawBills.length; bIdx++) {
+            const bSrc = rawBills[bIdx];
+            if (bSrc && bSrc.startsWith("data:image")) {
+              const billRes = await uploadBase64ToDrive(bSrc, p.name, `Bill_GD_${bIdx + 1}_${Date.now()}.jpg`);
+              uploadedBills.push(billRes.url);
+              if (billRes.folderUrl) p.driveFolderUrl = billRes.folderUrl;
+            } else if (bSrc) {
+              uploadedBills.push(bSrc);
+            }
           }
+          p.receiptImages = uploadedBills;
+          p.receiptImage = uploadedBills[0] || "";
           const infoRes = await fetch(googleSheetUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: "save_product_info", product: p }) });
           const infoData = await infoRes.json();
           if (infoData.status === "success" && infoData.folderUrl) p.driveFolderUrl = infoData.folderUrl;
@@ -1263,7 +1281,8 @@
           driveFolderUrl: p.driveFolderUrl || "",
           images: (p.images || []).filter(img => img.startsWith("http")),
           videos: (p.videos || []).filter(v => v && v.startsWith("http")),
-          receiptImage: (p.receiptImage && p.receiptImage.startsWith("http")) ? p.receiptImage : ""
+          receiptImages: ((Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages : (p.receiptImage ? [p.receiptImage] : [])).filter(u => u && u.startsWith("http"))).slice(0, 5),
+          receiptImage: ((Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages[0] : p.receiptImage) || "").startsWith("http") ? (Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages[0] : p.receiptImage) : ""
         }));
         await fetch(googleSheetUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: "sync_sheet", products: cleanProducts, expenses: expenses, totalExpenses: getTotalExpensesAmount() }) });
         updateSheetStatusUI('ok');
@@ -1282,7 +1301,7 @@
           products.forEach(oldP => {
             oldMap[String(oldP.name || "").trim().toLowerCase()] = {
               sku: oldP.sku, seller: oldP.seller || "", images: oldP.images || [],
-              videos: oldP.videos || [], receiptImage: oldP.receiptImage || "", driveFolderUrl: oldP.driveFolderUrl || ""
+              videos: oldP.videos || [], receiptImages: Array.isArray(oldP.receiptImages) && oldP.receiptImages.length ? oldP.receiptImages.slice(0, 5) : (oldP.receiptImage ? [oldP.receiptImage] : []), receiptImage: oldP.receiptImage || "", driveFolderUrl: oldP.driveFolderUrl || ""
             };
           });
           products = result.products.map((newP, idx) => {
@@ -1293,6 +1312,7 @@
               seller: (newP.seller && newP.seller.trim() !== "") ? newP.seller : (matched ? matched.seller : ""),
               images: (newP.sheetImages && newP.sheetImages.length > 0) ? newP.sheetImages : (matched ? matched.images : []),
               videos: (newP.sheetVideos && newP.sheetVideos.length > 0) ? newP.sheetVideos : (matched ? matched.videos : []),
+              receiptImages: Array.isArray(newP.sheetReceipts) && newP.sheetReceipts.length ? newP.sheetReceipts.slice(0, 5) : (newP.sheetReceipt ? [newP.sheetReceipt] : (matched ? matched.receiptImages : [])),
               receiptImage: newP.sheetReceipt ? newP.sheetReceipt : (matched ? matched.receiptImage : ""),
               driveFolderUrl: newP.driveFolderUrl || (matched ? matched.driveFolderUrl : "")
             }, idx);
@@ -1959,8 +1979,9 @@
           </div>` : `<div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-slate-100 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 mx-auto"><i class="fa-regular fa-image text-base sm:text-xl"></i></div>`;
 
         const videoHtml = p.videos && p.videos.length ? renderVideoThumbCard(p.videos[0], p.videos.length, idx) : `<span class="text-[10px] text-slate-300 italic">Trống</span>`;
-        const billThumbSrc = p.receiptImage ? getOptimizedThumbUrl(p.receiptImage, 200) : "";
-        const billHtml = p.receiptImage ? `<div class="cursor-pointer inline-block" onclick="viewProductBill(${idx})"><img src="${billThumbSrc}" loading="lazy" decoding="async" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-emerald-400 shadow-sm hover:scale-105 transition bg-slate-100"></div>` : `<span class="text-[10px] text-slate-300 italic">Trống</span>`;
+        const billList = Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages.slice(0, 5) : (p.receiptImage ? [p.receiptImage] : []);
+        const billThumbSrc = billList.length ? getOptimizedThumbUrl(billList[0], 200) : "";
+        const billHtml = billList.length ? `<div class="relative cursor-pointer inline-block group" onclick="viewProductBill(${idx})"><img src="${billThumbSrc}" loading="lazy" decoding="async" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-emerald-400 shadow-sm group-hover:scale-105 transition bg-slate-100">${billList.length > 1 ? `<span class="absolute -bottom-1.5 -right-1.5 bg-emerald-700 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-white">+${billList.length - 1}</span>` : ''}</div>` : `<span class="text-[10px] text-slate-300 italic">Trống</span>`;
         const hasTech = (p.specs && p.specs.trim()) || (p.pros && p.pros.trim()) || (p.cons && p.cons.trim());
 
         // Cột Đã Bán & Tồn Kho: Cho phép chỉnh trực tiếp bằng +/- hoặc gõ số khi mở khóa PIN
@@ -2475,23 +2496,48 @@
     }
     function renderReceiptPreview() {
       const c = document.getElementById('receiptPreviewContainer');
-      c.innerHTML = currentReceiptImage ? `<div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 border-emerald-400 shadow-sm"><img src="${currentReceiptImage}" class="w-full h-full object-cover"><button type="button" onclick="removeReceiptImage()" class="absolute top-1 right-1 bg-rose-600 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px]"><i class="fa-solid fa-xmark"></i></button></div><span class="text-[11px] text-emerald-700 font-semibold ml-3"><i class="fa-solid fa-check mr-1"></i>Đã đính kèm bill</span>` : `<span class="text-[10px] text-slate-400 italic">Chưa có ảnh giao dịch</span>`;
+      const cntEl = document.getElementById('receiptImgCountText');
+      if (cntEl) cntEl.innerText = `${currentReceiptImages.length}/5 bill`;
+      if (!currentReceiptImages.length) {
+        c.innerHTML = `<span class="text-[10px] text-slate-400 italic">Chưa có ảnh giao dịch</span>`;
+        return;
+      }
+      c.innerHTML = currentReceiptImages.map((src, i) => `
+        <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 border-emerald-400 bg-white shadow-sm">
+          <img src="${src}" class="w-full h-full object-cover">
+          <span class="absolute top-0.5 left-0.5 bg-slate-900/75 text-white text-[8px] font-bold px-1 rounded">#${i + 1}</span>
+          <button type="button" onclick="removeReceiptImage(${i})" class="absolute top-1 right-1 bg-rose-600 hover:bg-rose-700 text-white rounded-full w-4 h-4 flex items-center justify-center text-[9px] shadow-sm" title="Xóa bill này"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      `).join('') + `<span class="text-[11px] text-emerald-700 font-semibold ml-1"><i class="fa-solid fa-check mr-1"></i>${currentReceiptImages.length}/5 bill</span>`;
     }
-async function handleReceiptImage(e) {
-      const f = e.target.files[0]; if (!f) return;
+    async function handleReceiptImage(e) {
+      const files = Array.from(e.target.files); if (!files.length) return;
       const prodName = document.getElementById('prodName').value.trim(), editIdx = document.getElementById('editIndex').value;
       if (!prodName) { alert("Nhập Tên sản phẩm trước khi tải Bill!"); e.target.value = ''; return; }
       if (isDuplicateProductName(prodName, editIdx)) { alert(`Tên "${prodName}" đã tồn tại!`); e.target.value = ''; return; }
+      const rem = 5 - currentReceiptImages.length;
+      if (rem <= 0) { alert("Tối đa 5 ảnh Bill giao dịch cho mỗi sản phẩm!"); e.target.value = ''; return; }
+      if (files.length > rem) alert(`Chỉ thêm tối đa ${rem} ảnh Bill nữa (tối đa 5 ảnh).`);
       const st = document.getElementById('receiptUploadStatus'), btn = document.getElementById('btnSubmitSave');
       st.classList.remove('hidden'); btn.disabled = true; btn.classList.add('opacity-50');
-      if (currentReceiptImage && currentReceiptImage.startsWith("http")) deletedDriveUrls.push(currentReceiptImage);
-      const res = await uploadBase64ToDrive(await compressImage(f, 1000, 0.8), prodName, `Bill_GD_${Date.now()}.jpg`);
-      currentReceiptImage = res.url; if (res.folderUrl) currentFolderUrl = res.folderUrl;
-      st.classList.add('hidden'); btn.disabled = false; btn.classList.remove('opacity-50');
-      renderReceiptPreview(); e.target.value = '';
+      try {
+        for (let i = 0; i < files.slice(0, rem).length; i++) {
+          const f = files[i];
+          const res = await uploadBase64ToDrive(await compressImage(f, 1000, 0.8), prodName, `Bill_GD_${currentReceiptImages.length + 1}_${Date.now()}.jpg`);
+          currentReceiptImages.push(res.url); if (res.folderUrl) currentFolderUrl = res.folderUrl;
+        }
+      } finally {
+        st.classList.add('hidden'); btn.disabled = false; btn.classList.remove('opacity-50');
+        renderReceiptPreview(); e.target.value = '';
+      }
     }
     function removeImage(i) { const u = currentImages[i]; if (u && u.startsWith("http")) deletedDriveUrls.push(u); currentImages.splice(i, 1); renderImagePreviews(); }
-    function removeReceiptImage() { if (currentReceiptImage && currentReceiptImage.startsWith("http")) deletedDriveUrls.push(currentReceiptImage); currentReceiptImage = ""; renderReceiptPreview(); }
+    function removeReceiptImage(i) {
+      const u = currentReceiptImages[i];
+      if (u && u.startsWith("http")) deletedDriveUrls.push(u);
+      currentReceiptImages.splice(i, 1);
+      renderReceiptPreview();
+    }
     let draggedProdImgIdx = null;
 
     function renderImagePreviews() {
@@ -2525,7 +2571,7 @@ async function handleReceiptImage(e) {
       const nextSku = getNextFixedSku(products);
       document.getElementById('editIndex').value = ""; document.getElementById('oldProdName').value = ""; document.getElementById('prodSku').value = nextSku;
       document.getElementById('productForm').reset();
-      currentImages = []; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = []; currentReceiptImage = ""; currentFolderUrl = ""; deletedDriveUrls = [];
+      currentImages = []; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = []; currentReceiptImages = []; currentFolderUrl = ""; deletedDriveUrls = [];
       renderImagePreviews(); renderVideoPreviews(); renderReceiptPreview(); validateProductNameDuplicate();
       document.getElementById('modalTitle').innerText = "Thêm Sản Phẩm Mới"; document.getElementById('modalSkuDisplay').innerText = `Mã SKU cố định mới: ${nextSku}`;
       document.getElementById('prodSoldQty').value = "0"; document.getElementById('prodStockQty').value = "0"; document.getElementById('prodStatus').value = "Chờ xác nhận";
@@ -2543,7 +2589,7 @@ async function handleReceiptImage(e) {
       document.getElementById('prodSoldQty').value = p.soldQty; document.getElementById('prodStockQty').value = p.stockQty; document.getElementById('prodPlatform').value = p.platform;
       document.getElementById('prodCost').value = p.cost; document.getElementById('prodPrice').value = p.price; document.getElementById('prodTaxRate').value = p.taxRate || 0;
       document.getElementById('prodPlatformFee').value = p.platformFee || 0; document.getElementById('prodOtherFee').value = p.otherFee || 0; document.getElementById('prodStatus').value = p.status;
-      currentImages = [...(p.images || [])]; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = [...(p.videos || [])]; currentReceiptImage = p.receiptImage || ""; currentFolderUrl = p.driveFolderUrl || ""; deletedDriveUrls = [];
+      currentImages = [...(p.images || [])]; aiPendingImages = []; renderAiPendingPreviews(); currentVideos = [...(p.videos || [])]; currentReceiptImages = Array.isArray(p.receiptImages) && p.receiptImages.length ? [...p.receiptImages.slice(0, 5)] : (p.receiptImage ? [p.receiptImage] : []); currentFolderUrl = p.driveFolderUrl || ""; deletedDriveUrls = [];
       renderImagePreviews(); renderVideoPreviews(); renderReceiptPreview(); validateProductNameDuplicate();
       document.getElementById('modalTitle').innerText = `Chỉnh Sửa: ${p.name}`; document.getElementById('modalSkuDisplay').innerText = `Mã SKU cố định: ${sku}`;
       document.getElementById('productModal').classList.remove('hidden'); document.getElementById('productModal').classList.add('flex');
@@ -2576,7 +2622,7 @@ async function handleReceiptImage(e) {
         sku: document.getElementById('prodSku').value || getNextFixedSku(products),
         name: newName, category: document.getElementById('prodCategory').value.trim(), seller: document.getElementById('prodSeller').value.trim(),
         specs: document.getElementById('prodSpecs').value.trim(), pros: document.getElementById('prodPros').value.trim(), cons: document.getElementById('prodCons').value.trim(),
-        driveFolderUrl: currentFolderUrl, images: currentImages, videos: currentVideos, receiptImage: currentReceiptImage,
+        driveFolderUrl: currentFolderUrl, images: currentImages, videos: currentVideos, receiptImages: currentReceiptImages.slice(0, 5), receiptImage: currentReceiptImages[0] || "",
         soldQty: parseInt(document.getElementById('prodSoldQty').value) || 0, stockQty: parseInt(document.getElementById('prodStockQty').value) || 0,
         platform: document.getElementById('prodPlatform').value, cost: parseFloat(document.getElementById('prodCost').value) || 0, price: parseFloat(document.getElementById('prodPrice').value) || 0,
         taxRate: parseFloat(document.getElementById('prodTaxRate').value) || 0, platformFee: parseFloat(document.getElementById('prodPlatformFee').value) || 0,
@@ -3121,7 +3167,13 @@ async function handleReceiptImage(e) {
       const sku = p.sku || `T747-${String(idx + 1).padStart(3, '0')}`;
       setupViewerGallery(p.images, `${sku}_${p.name}`, `${p.name} (${sku})`, "hover:border-blue-500");
     }
-    function viewProductBill(idx) { const p = products[idx]; if (p && p.receiptImage) viewSingleImage(p.receiptImage, `Bill Giao Dịch - ${p.name}`); }
+    function viewProductBill(idx) {
+      const p = products[idx]; if (!p) return;
+      const bills = Array.isArray(p.receiptImages) && p.receiptImages.length ? p.receiptImages.slice(0, 5) : (p.receiptImage ? [p.receiptImage] : []);
+      if (bills.length) {
+        setupViewerGallery(bills, `Bill_${p.sku || idx}_${p.name}`, `Bill Giao Dịch - ${p.name} (${bills.length}/5 ảnh)`, "hover:border-emerald-500");
+      }
+    }
     function viewSingleImage(src, title) {
       setupViewerGallery([src], title || "HinhAnh", title, "hover:border-blue-500");
     }
