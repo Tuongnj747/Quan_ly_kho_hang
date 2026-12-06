@@ -815,19 +815,29 @@
     </div>
   </div>
 
-  <!-- MODAL XEM ẢNH -->
+  <!-- MODAL XEM ẢNH (HỖ TRỢ TẢI 1 TẤM ĐANG XEM, CHỌN NHIỀU TẤM HOẶC TẢI TẤT CẢ) -->
   <div id="imageViewerModal" class="fixed inset-0 bg-slate-900/85 backdrop-blur-sm items-center justify-center p-3 sm:p-5 z-50 hidden">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-4 space-y-3">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-2 gap-2">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2 gap-2 flex-wrap">
         <h4 id="viewerTitle" class="text-xs sm:text-sm font-bold text-slate-800 truncate">Xem Hình Ảnh</h4>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+          <button id="btnDownloadCurrentViewer" onclick="downloadCurrentViewedImage(this)" class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-semibold transition shadow-sm" title="Chỉ tải tấm ảnh đang hiển thị"><i class="fa-solid fa-image mr-1"></i> Tải ảnh này</button>
+          <button id="btnToggleSelectModeViewer" onclick="toggleViewerSelectMode()" class="hidden px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold transition" title="Tích chọn từng tấm ảnh muốn tải"><i class="fa-solid fa-check-square mr-1"></i> Chọn ảnh</button>
+          <button id="btnDownloadSelectedViewer" onclick="downloadViewerSelectedImages(this)" class="hidden px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition shadow-sm"><i class="fa-solid fa-cloud-arrow-down mr-1"></i> Tải đã chọn (<span id="viewerSelectedCount">0</span>)</button>
           <button id="btnDownloadAllViewer" onclick="downloadViewerAllImages(this)" class="hidden px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition shadow-sm"><i class="fa-solid fa-download mr-1"></i> Tải tất cả</button>
           <button id="btnCopyImgLink" onclick="copyCurrentViewerLink()" class="hidden px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-semibold transition"><i class="fa-solid fa-link mr-1"></i> Copy Link</button>
           <button onclick="closeImageViewer()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"><i class="fa-solid fa-xmark text-base"></i></button>
         </div>
       </div>
+      <div id="viewerSelectBar" class="hidden px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between gap-2 text-[11px] text-indigo-900">
+        <span><i class="fa-solid fa-hand-pointer mr-1 text-indigo-600"></i> Chế độ chọn ảnh: tích vào từng ảnh nhỏ bên dưới để tải đúng tấm bạn cần.</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="selectAllViewerThumbs(true)" class="font-bold text-indigo-700 hover:underline">Chọn hết</button>
+          <button type="button" onclick="selectAllViewerThumbs(false)" class="font-bold text-slate-600 hover:underline">Bỏ chọn</button>
+        </div>
+      </div>
       <div class="h-80 sm:h-[440px] bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center p-2"><img id="viewerMainImg" src="" class="max-h-full max-w-full object-contain rounded-lg shadow-sm"></div>
-      <div id="viewerThumbnails" class="flex gap-2.5 justify-center overflow-x-auto p-1"></div>
+      <div id="viewerThumbnails" class="flex gap-2.5 justify-center overflow-x-auto p-1 flex-wrap"></div>
     </div>
   </div>
 
@@ -2795,12 +2805,7 @@ async function handleReceiptImage(e) {
     }
     function viewBatchImages(idx) {
       const item = normalizeBatchItem(batchGalleries[idx]); if (!item || !item.images.length) return;
-      viewerActiveImages = [...item.images]; viewerActiveBaseName = item.title || "LoHang";
-      document.getElementById('viewerTitle').innerText = `${item.title} (${item.images.length} ảnh)`;
-      document.getElementById('viewerMainImg').src = item.images[0]; updateViewerCopyButton(item.images[0]);
-      const dl = document.getElementById('btnDownloadAllViewer'); dl.classList.remove('hidden'); dl.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải tất cả (${item.images.length})`;
-      document.getElementById('viewerThumbnails').innerHTML = item.images.length > 1 ? item.images.map((img, i) => `<img src="${img}" onclick="selectViewerImageByIndex(${i})" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-slate-200 hover:border-indigo-500 cursor-pointer">`).join('') : "";
-      document.getElementById('imageViewerModal').classList.remove('hidden'); document.getElementById('imageViewerModal').classList.add('flex');
+      setupViewerGallery(item.images, item.title || "LoHang", `${item.title} (${item.images.length} ảnh)`, "hover:border-indigo-500");
     }
     function renderBatchGallery() {
       const grid = document.getElementById('batchGalleryGrid'); if (!grid) return;
@@ -2950,26 +2955,149 @@ async function handleReceiptImage(e) {
       st.classList.add('hidden'); btn.disabled = false; renderBatchPreview(); closeImageEditor();
     }
 
-    // XEM ẢNH & VIDEO
-    function selectViewerImageByIndex(i) { const u = viewerActiveImages[i]; if (u) { document.getElementById('viewerMainImg').src = u; updateViewerCopyButton(u); } }
+    // XEM ẢNH & VIDEO (TẢI TỪNG TẤM / LỰA CHỌN NHIỀU TẤM / TẢI TẤT CẢ)
+    let viewerCurrentIndex = 0;
+    let viewerSelectMode = false;
+    let viewerSelectedIndices = new Set();
+
+    function setupViewerGallery(images, baseName, titleText, borderAccentClass = "hover:border-blue-500") {
+      viewerActiveImages = [...images];
+      viewerActiveBaseName = baseName || "HinhAnh";
+      viewerCurrentIndex = 0;
+      viewerSelectMode = false;
+      viewerSelectedIndices = new Set();
+
+      document.getElementById('viewerTitle').innerText = titleText;
+      document.getElementById('viewerMainImg').src = viewerActiveImages[0];
+      updateViewerCopyButton(viewerActiveImages[0]);
+
+      const hasMulti = viewerActiveImages.length > 1;
+      const selBtn = document.getElementById('btnToggleSelectModeViewer');
+      const dlSelBtn = document.getElementById('btnDownloadSelectedViewer');
+      const dlAllBtn = document.getElementById('btnDownloadAllViewer');
+      const selBar = document.getElementById('viewerSelectBar');
+
+      selBtn.classList.toggle('hidden', !hasMulti);
+      dlSelBtn.classList.add('hidden');
+      selBar.classList.add('hidden');
+      updateViewerSelectedBadge();
+
+      if (hasMulti) {
+        dlAllBtn.classList.remove('hidden');
+        dlAllBtn.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải tất cả (${viewerActiveImages.length})`;
+      } else {
+        dlAllBtn.classList.add('hidden');
+      }
+
+      renderViewerThumbnails(borderAccentClass);
+      document.getElementById('imageViewerModal').classList.remove('hidden');
+      document.getElementById('imageViewerModal').classList.add('flex');
+    }
+
+    function updateViewerSelectedBadge() {
+      const cntEl = document.getElementById('viewerSelectedCount');
+      if (cntEl) cntEl.innerText = viewerSelectedIndices.size;
+    }
+
+    function toggleViewerSelectMode() {
+      viewerSelectMode = !viewerSelectMode;
+      const selBtn = document.getElementById('btnToggleSelectModeViewer');
+      const dlSelBtn = document.getElementById('btnDownloadSelectedViewer');
+      const selBar = document.getElementById('viewerSelectBar');
+
+      if (viewerSelectMode) {
+        // Mặc định chọn sẵn ảnh đang xem để tiện thao tác nhanh
+        viewerSelectedIndices.add(viewerCurrentIndex);
+        selBtn.className = "px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-[11px] font-bold transition shadow-sm";
+        selBtn.innerHTML = `<i class="fa-solid fa-xmark mr-1"></i> Hủy chọn`;
+        dlSelBtn.classList.remove('hidden');
+        selBar.classList.remove('hidden');
+      } else {
+        viewerSelectedIndices.clear();
+        selBtn.className = "px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold transition";
+        selBtn.innerHTML = `<i class="fa-solid fa-check-square mr-1"></i> Chọn ảnh`;
+        dlSelBtn.classList.add('hidden');
+        selBar.classList.add('hidden');
+      }
+      updateViewerSelectedBadge();
+      renderViewerThumbnails();
+    }
+
+    function toggleViewerThumbSelection(i, ev) {
+      if (ev) ev.stopPropagation();
+      if (viewerSelectedIndices.has(i)) viewerSelectedIndices.delete(i);
+      else viewerSelectedIndices.add(i);
+      updateViewerSelectedBadge();
+      renderViewerThumbnails();
+    }
+
+    function selectAllViewerThumbs(checked) {
+      viewerSelectedIndices.clear();
+      if (checked) {
+        viewerActiveImages.forEach((_, idx) => viewerSelectedIndices.add(idx));
+      }
+      updateViewerSelectedBadge();
+      renderViewerThumbnails();
+    }
+
+    function renderViewerThumbnails(borderAccentClass = "hover:border-blue-500") {
+      const wrap = document.getElementById('viewerThumbnails');
+      if (!wrap) return;
+      if (viewerActiveImages.length <= 1) {
+        wrap.innerHTML = "";
+        return;
+      }
+      wrap.innerHTML = viewerActiveImages.map((img, i) => {
+        const isChecked = viewerSelectedIndices.has(i);
+        const isViewing = i === viewerCurrentIndex;
+        return `
+          <div onclick="selectViewerImageByIndex(${i})" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 ${isViewing ? 'border-blue-600 ring-2 ring-blue-200' : 'border-slate-200'} ${borderAccentClass} cursor-pointer shrink-0 bg-slate-100">
+            <img src="${getOptimizedThumbUrl(img, 200)}" class="w-full h-full object-cover">
+            <span class="absolute bottom-0.5 left-0.5 bg-slate-900/75 text-white text-[8px] font-bold px-1 rounded">#${i + 1}</span>
+            ${viewerSelectMode ? `
+              <button type="button" onclick="toggleViewerThumbSelection(${i}, event)" class="absolute top-1 right-1 w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shadow ${isChecked ? 'bg-amber-500 text-white' : 'bg-white/90 text-slate-500 border border-slate-300'}" title="Tích chọn ảnh #${i + 1}">
+                <i class="fa-solid ${isChecked ? 'fa-check' : 'fa-minus'}"></i>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function downloadCurrentViewedImage(btnEl) {
+      const url = viewerActiveImages[viewerCurrentIndex] || document.getElementById('viewerMainImg').src;
+      if (!url) return;
+      await downloadImageListToDevice([url], `${viewerActiveBaseName}_Anh${viewerCurrentIndex + 1}`, btnEl);
+    }
+
+    async function downloadViewerSelectedImages(btnEl) {
+      if (!viewerSelectedIndices.size) {
+        alert("Vui lòng tích chọn ít nhất 1 tấm ảnh để tải!");
+        return;
+      }
+      const chosen = Array.from(viewerSelectedIndices).sort((a, b) => a - b).map(i => viewerActiveImages[i]).filter(Boolean);
+      await downloadImageListToDevice(chosen, `${viewerActiveBaseName}_DaChon`, btnEl);
+    }
+
+    function selectViewerImageByIndex(i) {
+      const u = viewerActiveImages[i];
+      if (u) {
+        viewerCurrentIndex = i;
+        document.getElementById('viewerMainImg').src = u;
+        updateViewerCopyButton(u);
+        renderViewerThumbnails();
+      }
+    }
     function updateViewerCopyButton(src) { document.getElementById('btnCopyImgLink').classList.toggle('hidden', !(src && src.startsWith('http'))); }
     function copyCurrentViewerLink() { const s = document.getElementById('viewerMainImg').src; if (s && s.startsWith('http')) navigator.clipboard.writeText(s).then(() => alert("Đã copy link ảnh Drive!")); }
     function viewProductImages(idx) {
       const p = products[idx]; if (!p || !p.images.length) return;
       const sku = p.sku || `T747-${String(idx + 1).padStart(3, '0')}`;
-      viewerActiveImages = [...p.images]; viewerActiveBaseName = `${sku}_${p.name}`;
-      document.getElementById('viewerTitle').innerText = `${p.name} (${sku})`; document.getElementById('viewerMainImg').src = p.images[0]; updateViewerCopyButton(p.images[0]);
-      const dl = document.getElementById('btnDownloadAllViewer'); dl.classList.remove('hidden'); dl.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải tất cả (${p.images.length})`;
-      document.getElementById('viewerThumbnails').innerHTML = p.images.map((img, i) => `<img src="${img}" onclick="selectViewerImageByIndex(${i})" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-slate-200 hover:border-blue-500 cursor-pointer">`).join('');
-      document.getElementById('imageViewerModal').classList.remove('hidden'); document.getElementById('imageViewerModal').classList.add('flex');
+      setupViewerGallery(p.images, `${sku}_${p.name}`, `${p.name} (${sku})`, "hover:border-blue-500");
     }
     function viewProductBill(idx) { const p = products[idx]; if (p && p.receiptImage) viewSingleImage(p.receiptImage, `Bill Giao Dịch - ${p.name}`); }
     function viewSingleImage(src, title) {
-      viewerActiveImages = [src]; viewerActiveBaseName = title || "HinhAnh";
-      document.getElementById('viewerTitle').innerText = title; document.getElementById('viewerMainImg').src = src; updateViewerCopyButton(src);
-      const dl = document.getElementById('btnDownloadAllViewer'); dl.classList.remove('hidden'); dl.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải ảnh`;
-      document.getElementById('viewerThumbnails').innerHTML = "";
-      document.getElementById('imageViewerModal').classList.remove('hidden'); document.getElementById('imageViewerModal').classList.add('flex');
+      setupViewerGallery([src], title || "HinhAnh", title, "hover:border-blue-500");
     }
     function closeImageViewer() { document.getElementById('imageViewerModal').classList.add('hidden'); document.getElementById('imageViewerModal').classList.remove('flex'); }
     let activeVideoIndex = 0;
@@ -3263,19 +3391,7 @@ async function handleReceiptImage(e) {
     function viewExpenseImages(id) {
       const item = expenses.find(x => x.id === id);
       if (!item || !Array.isArray(item.images) || !item.images.length) return;
-      viewerActiveImages = [...item.images];
-      viewerActiveBaseName = `ChiTieu_${item.title || "Anh"}`;
-      document.getElementById('viewerTitle').innerText = `${item.title} (${item.images.length} ảnh)`;
-      document.getElementById('viewerMainImg').src = item.images[0];
-      updateViewerCopyButton(item.images[0]);
-      const dl = document.getElementById('btnDownloadAllViewer');
-      dl.classList.remove('hidden');
-      dl.innerHTML = `<i class="fa-solid fa-download mr-1"></i> Tải tất cả (${item.images.length})`;
-      document.getElementById('viewerThumbnails').innerHTML = item.images.length > 1
-        ? item.images.map((img, i) => `<img src="${getOptimizedThumbUrl(img, 180)}" onclick="selectViewerImageByIndex(${i})" class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-slate-200 hover:border-rose-500 cursor-pointer">`).join('')
-        : "";
-      document.getElementById('imageViewerModal').classList.remove('hidden');
-      document.getElementById('imageViewerModal').classList.add('flex');
+      setupViewerGallery(item.images, `ChiTieu_${item.title || "Anh"}`, `${item.title} (${item.images.length} ảnh)`, "hover:border-rose-500");
     }
 
     function resetExpenseFilters() {
