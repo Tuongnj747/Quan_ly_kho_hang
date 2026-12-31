@@ -9,6 +9,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- CẤU HÌNH PWA APP CÀI ĐẶT TRÊN ĐIỆN THOẠI (ANDROID & IPHONE) -->
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -141,6 +142,22 @@
             <i class="fa-solid fa-wallet w-4"></i> Quản Lý Chi Tiêu
           </button>
         </nav>
+
+        <!-- KHU VỰC FILE EXCEL TIKTOK -->
+        <div class="px-3 pt-3 mt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between gap-1 mb-2">
+            <button type="button" onclick="switchView('tiktokExcel')" id="nav-tiktokExcel" class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 transition truncate">
+              <i class="fa-solid fa-file-excel text-emerald-400"></i>
+              <span>Excel TikTok</span>
+            </button>
+            <button type="button" onclick="createNewTiktokExcelFile()" class="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition shadow-sm shrink-0" title="Tạo file Excel TikTok mới">
+              <i class="fa-solid fa-plus mr-0.5"></i> Mới
+            </button>
+          </div>
+          <div id="sidebarTiktokExcelList" class="space-y-1 max-h-44 overflow-y-auto no-scrollbar text-[11px]">
+            <p class="text-[10px] text-slate-500 italic px-1 py-1">Chưa có file nào. Bấm "+ Mới" để tạo.</p>
+          </div>
+        </div>
       </div>
       <div class="p-3.5 border-t border-slate-800 text-[11px] text-slate-400 space-y-1.5">
         <div class="flex items-center justify-between"><span>Firebase:</span><span id="sync-status-badge" class="text-amber-400 font-semibold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Kết nối...</span></div>
@@ -216,6 +233,7 @@
         <button onclick="switchView('catalog'); toggleMobileNav();" id="mob-nav-catalog" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg hover:bg-slate-800 text-slate-300"><i class="fa-solid fa-folder-open"></i> Danh Mục</button>
         <button onclick="switchView('batchGallery'); toggleMobileNav();" id="mob-nav-batchGallery" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg hover:bg-slate-800 text-slate-300"><i class="fa-solid fa-images"></i> Ảnh Lô</button>
         <button onclick="switchView('expenses'); toggleMobileNav();" id="mob-nav-expenses" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg hover:bg-slate-800 text-slate-300"><i class="fa-solid fa-wallet"></i> Chi Tiêu</button>
+        <button onclick="switchView('tiktokExcel'); toggleMobileNav();" id="mob-nav-tiktokExcel" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg hover:bg-slate-800 text-emerald-300"><i class="fa-solid fa-file-excel"></i> TikTok</button>
       </div>
 
       <!-- ================= VIEW 1: QUẢN LÝ BÁN HÀNG ================= -->
@@ -472,6 +490,88 @@
         </div>
       </div>
 
+      <!-- ================= VIEW 5: EXCEL TIKTOK SHOP ================= -->
+      <div id="view-tiktokExcel" class="hidden flex-1 flex flex-col overflow-hidden">
+        <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 space-y-2 shrink-0 shadow-sm z-20">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-sm shrink-0 shadow-sm">
+                <i class="fa-solid fa-file-excel"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 id="tiktokActiveFileTitle" class="text-xs sm:text-sm font-black text-slate-900 truncate">Chưa chọn file Excel</h3>
+                  <span id="tiktokRowCountBadge" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">0 dòng</span>
+                </div>
+                <p class="text-[10px] text-slate-500 hidden sm:block">Tự động điền thông tin sản phẩm từ dòng 7 theo mẫu đăng hàng TikTok Shop • Hỗ trợ nạp file mẫu .xlsx riêng</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              <button type="button" onclick="createNewTiktokExcelFile()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-sm flex items-center gap-1">
+                <i class="fa-solid fa-plus"></i> Tạo file mới
+              </button>
+              <button type="button" id="btnTiktokRename" onclick="renameActiveTiktokFile()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition flex items-center gap-1">
+                <i class="fa-solid fa-pen"></i> <span class="hidden sm:inline">Đổi tên</span>
+              </button>
+              <label id="lblTiktokUploadTpl" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold cursor-pointer transition flex items-center gap-1" title="Nạp file mẫu Excel TikTok Shop (.xlsx) để giữ nguyên tiêu đề dòng 1-6">
+                <i class="fa-solid fa-upload"></i> <span class="hidden md:inline">Nạp mẫu .xlsx</span>
+                <input type="file" id="tiktokTemplateInput" accept=".xlsx,.xls" onchange="handleTiktokTemplateUpload(event)" class="hidden">
+              </label>
+              <button type="button" id="btnTiktokPickProducts" onclick="openTiktokProductPicker()" class="hidden px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition shadow-sm flex items-center gap-1">
+                <i class="fa-solid fa-boxes-stacked"></i> Chọn sản phẩm
+              </button>
+              <button type="button" id="btnTiktokExport" onclick="exportActiveTiktokExcel()" class="hidden px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[11px] font-bold transition shadow-sm flex items-center gap-1">
+                <i class="fa-solid fa-download"></i> Xuất file .xlsx
+              </button>
+              <button type="button" id="btnTiktokDeleteFile" onclick="deleteActiveTiktokFile()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-semibold transition flex items-center gap-1" title="Xóa file này">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Danh sách file dạng tab ngang trên mobile -->
+          <div id="tiktokFileTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t border-slate-100"></div>
+        </div>
+
+        <!-- Vùng bảng nội dung Excel TikTok -->
+        <div id="tiktokExcelWorkspace" class="flex-1 overflow-auto mx-2 sm:mx-5 my-2.5 bg-white rounded-xl border border-slate-200 shadow-sm"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL CHỌN SẢN PHẨM TỰ ĐỘNG ĐIỀN VÀO EXCEL TIKTOK -->
+  <div id="tiktokPickerModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 z-[65]">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-emerald-50 shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-cart-plus"></i></div>
+          <div>
+            <h3 class="font-bold text-slate-900 text-xs sm:text-sm">Chọn Sản Phẩm Điền Vào File Excel TikTok</h3>
+            <p class="text-[10px] text-emerald-700">Hệ thống tự lấy Tên, SKU, Giá bán, Tồn kho, Mô tả, Ảnh & Video điền từ dòng 7</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeTiktokProductPicker()" class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-3 border-b border-slate-100 flex flex-wrap items-center gap-2 bg-slate-50 shrink-0">
+        <div class="relative flex-1 min-w-[180px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
+          <input type="text" id="tiktokPickerSearch" oninput="renderTiktokPickerList()" placeholder="Tìm tên sản phẩm, SKU, phân loại..." class="w-full pl-7 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white outline-none focus:ring-1 focus:ring-emerald-500">
+        </div>
+        <button type="button" onclick="toggleSelectAllTiktokPicker(true)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">Chọn hết</button>
+        <button type="button" onclick="toggleSelectAllTiktokPicker(false)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700">Bỏ chọn</button>
+      </div>
+      <div id="tiktokPickerList" class="flex-1 overflow-y-auto p-3 space-y-1.5 bg-white"></div>
+      <div class="px-4 py-2.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+        <span class="text-xs font-semibold text-slate-600">Đã chọn: <b id="tiktokPickerSelectedCount" class="text-emerald-700">0</b> sản phẩm</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeTiktokProductPicker()" class="px-3.5 py-1.5 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-100">Hủy</button>
+          <button type="button" onclick="confirmAddProductsToTiktokExcel()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center gap-1">
+            <i class="fa-solid fa-plus"></i> Thêm vào file Excel
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -999,6 +1099,7 @@
     const batchRef = db.ref('batchGalleries');
     const catalogFoldersRef = db.ref('catalogFolders');
     const expensesRef = db.ref('expenses');
+    const tiktokExcelFilesRef = db.ref('tiktokExcelFiles');
     const settingsRef = db.ref('settings/gsheetUrl');
 
     const MASTER_PIN = "1216";
@@ -1579,9 +1680,10 @@
         management: { bg: 'bg-blue-600', title: 'Quản Lý Bán Hàng & Kho' },
         catalog: { bg: 'bg-teal-600', title: 'Danh Mục Hàng Hóa Theo Thư Mục' },
         batchGallery: { bg: 'bg-indigo-600', title: 'Thư Viện Ảnh Lô Hàng (Nhiều SP)' },
-        expenses: { bg: 'bg-rose-600', title: 'Quản Lý Chi Tiêu & Mua Đồ Khác' }
+        expenses: { bg: 'bg-rose-600', title: 'Quản Lý Chi Tiêu & Mua Đồ Khác' },
+        tiktokExcel: { bg: 'bg-emerald-600', title: 'Xuất File Excel Đăng Hàng TikTok Shop' }
       };
-      ['management', 'catalog', 'batchGallery', 'expenses'].forEach(v => {
+      ['management', 'catalog', 'batchGallery', 'expenses', 'tiktokExcel'].forEach(v => {
         document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
         const nav = document.getElementById(`nav-${v}`), mob = document.getElementById(`mob-nav-${v}`);
         if (nav) nav.className = v === view ? `w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition ${cfg[v].bg} text-white shadow-sm` : "w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition text-slate-400 hover:text-white hover:bg-slate-800";
@@ -1591,6 +1693,7 @@
       if (view === 'catalog') renderCatalogView();
       if (view === 'batchGallery') renderBatchGallery();
       if (view === 'expenses') renderExpensesView();
+      if (view === 'tiktokExcel') renderTiktokExcelView();
       updateAuthUI();
     }
 
@@ -3590,6 +3693,496 @@
       });
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
       const a = document.createElement("a"); a.href = url; a.download = `Tuongnj747_QuanLy_${new Date().toISOString().split('T')[0]}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    // =========================================================================
+    // TÍNH NĂNG: QUẢN LÝ & XUẤT FILE EXCEL ĐĂNG HÀNG TIKTOK SHOP (TỪ DÒNG 7)
+    // =========================================================================
+    let tiktokExcelFiles = [];
+    let activeTiktokFileId = localStorage.getItem('tuong747_active_tiktok_file') || "";
+    let tiktokPickerSelectedIndices = new Set();
+
+    // Tải dữ liệu dự phòng từ localStorage nếu chưa nhận Firebase
+    try {
+      const cachedTiktok = localStorage.getItem('tuong747_tiktok_excel_files');
+      if (cachedTiktok) {
+        const parsed = JSON.parse(cachedTiktok);
+        if (Array.isArray(parsed)) tiktokExcelFiles = parsed;
+      }
+    } catch (e) {}
+
+    tiktokExcelFilesRef.on('value', (snapshot) => {
+      const data = snapshot.val();
+      const raw = Array.isArray(data) ? data.filter(Boolean) : (data && typeof data === 'object' ? Object.values(data).filter(Boolean) : []);
+      tiktokExcelFiles = raw.map(f => ({
+        id: f.id || `tt_${Date.now()}`,
+        name: f.name || "TikTok_Upload",
+        createdAt: f.createdAt || new Date().toISOString().split('T')[0],
+        templateName: f.templateName || "",
+        headerRows: Array.isArray(f.headerRows) ? f.headerRows : null,
+        rows: Array.isArray(f.rows) ? f.rows : []
+      }));
+      try { localStorage.setItem('tuong747_tiktok_excel_files', JSON.stringify(tiktokExcelFiles)); } catch (e) {}
+      if (activeTiktokFileId && !tiktokExcelFiles.some(f => f.id === activeTiktokFileId)) {
+        activeTiktokFileId = tiktokExcelFiles[0]?.id || "";
+      } else if (!activeTiktokFileId && tiktokExcelFiles.length) {
+        activeTiktokFileId = tiktokExcelFiles[0].id;
+      }
+      renderSidebarTiktokExcelList();
+      if (currentView === 'tiktokExcel') renderTiktokExcelView();
+    });
+
+    function persistTiktokExcelFiles() {
+      try { localStorage.setItem('tuong747_tiktok_excel_files', JSON.stringify(tiktokExcelFiles)); } catch (e) {}
+      if (activeTiktokFileId) localStorage.setItem('tuong747_active_tiktok_file', activeTiktokFileId);
+      tiktokExcelFilesRef.set(tiktokExcelFiles).catch(err => console.warn("Lỗi lưu Excel TikTok Firebase:", err));
+      renderSidebarTiktokExcelList();
+      if (currentView === 'tiktokExcel') renderTiktokExcelView();
+    }
+
+    function getActiveTiktokFile() {
+      return tiktokExcelFiles.find(f => f.id === activeTiktokFileId) || null;
+    }
+
+    function getDefaultTiktokHeaders() {
+      // 6 dòng tiêu đề mặc định tương thích cấu trúc hàng 7 của mẫu đăng hàng TikTok Shop
+      return [
+        ["V3.0", "Mẫu đăng sản phẩm hàng loạt TikTok Shop (Tuongnj747 Auto-Export)", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+        ["Hướng dẫn", "Dữ liệu sản phẩm bắt đầu từ dòng 7. Kiểm tra lại Danh mục, Cân nặng (g) và Kích thước trước khi tải lên TikTok Seller Center.", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+        ["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+        ["Bắt buộc", "Bắt buộc", "Bắt buộc", "Bắt buộc", "Bắt buộc", "Bắt buộc", "Bắt buộc", "Khuyến nghị", "Khuyến nghị", "Khuyến nghị", "Khuyến nghị", "Tùy chọn", "Tùy chọn", "Tùy chọn", "Tùy chọn", "Tùy chọn"],
+        [
+          "Hạng mục",
+          "Tên sản phẩm",
+          "Mô tả sản phẩm",
+          "Hình ảnh sản phẩm chính",
+          "Trọng lượng gói hàng (g)",
+          "Giá bán lẻ (VND)",
+          "Số lượng",
+          "SKU người bán",
+          "Hình ảnh 2",
+          "Hình ảnh 3",
+          "Hình ảnh 4",
+          "Hình ảnh 5",
+          "Chiều dài (cm)",
+          "Chiều rộng (cm)",
+          "Chiều cao (cm)",
+          "Video sản phẩm"
+        ]
+      ];
+    }
+
+    function buildTiktokRowFromProduct(p, idx) {
+      const sku = p.sku || `T747-${String(idx + 1).padStart(3, '0')}`;
+      const imgs = (Array.isArray(p.images) ? p.images : []).filter(Boolean);
+      const vids = (Array.isArray(p.videos) ? p.videos : []).filter(Boolean);
+      const descParts = [];
+      if (p.specs && p.specs.trim()) descParts.push(`Thông số kỹ thuật:\n${p.specs.trim()}`);
+      if (p.pros && p.pros.trim()) descParts.push(`Ưu điểm:\n${p.pros.trim()}`);
+      if (p.cons && p.cons.trim()) descParts.push(`Lưu ý:\n${p.cons.trim()}`);
+      const description = descParts.join("\n\n") || p.name || "";
+
+      return {
+        uid: `row_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        category: p.category || "Thiết bị điện & tự động hóa",
+        name: p.name || "",
+        description: description,
+        img1: imgs[0] || "",
+        weight: 500,
+        price: Number(p.price || 0),
+        qty: Math.max(0, Number(p.stockQty || 0)),
+        sku: sku,
+        img2: imgs[1] || "",
+        img3: imgs[2] || "",
+        img4: imgs[3] || "",
+        img5: imgs[4] || "",
+        length: 15,
+        width: 10,
+        height: 10,
+        video: vids[0] || ""
+      };
+    }
+
+    function renderSidebarTiktokExcelList() {
+      const box = document.getElementById('sidebarTiktokExcelList');
+      if (!box) return;
+      if (!tiktokExcelFiles.length) {
+        box.innerHTML = `<p class="text-[10px] text-slate-500 italic px-1 py-1">Chưa có file nào. Bấm "+ Mới" để tạo.</p>`;
+        return;
+      }
+      box.innerHTML = tiktokExcelFiles.map(f => {
+        const isActive = f.id === activeTiktokFileId && currentView === 'tiktokExcel';
+        return `
+          <div class="group flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg transition cursor-pointer ${isActive ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/40' : 'text-slate-300 hover:bg-slate-800 hover:text-white border border-transparent'}" onclick="openTiktokExcelFile('${f.id}')">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <i class="fa-regular fa-file-excel text-emerald-400 text-[10px] shrink-0"></i>
+              <span class="truncate font-medium">${escapeHtml(f.name)}</span>
+            </div>
+            <span class="text-[9px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400 shrink-0">${(f.rows || []).length}</span>
+            <button type="button" onclick="event.stopPropagation(); deleteTiktokExcelFileById('${f.id}')" class="hidden group-hover:flex w-4 h-4 rounded items-center justify-center text-rose-400 hover:bg-rose-500/20 text-[9px] shrink-0" title="Xóa file">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openTiktokExcelFile(fileId) {
+      activeTiktokFileId = fileId;
+      localStorage.setItem('tuong747_active_tiktok_file', fileId);
+      switchView('tiktokExcel');
+      renderSidebarTiktokExcelList();
+      renderTiktokExcelView();
+    }
+
+    function createNewTiktokExcelFile() {
+      const defaultName = `TikTok_Upload_${new Date().toISOString().split('T')[0]}`;
+      const name = prompt("Nhập tên file Excel TikTok mới:", defaultName);
+      if (!name || !name.trim()) return;
+      const newFile = {
+        id: `tt_${Date.now()}`,
+        name: name.trim(),
+        createdAt: new Date().toISOString().split('T')[0],
+        templateName: "",
+        headerRows: null,
+        rows: []
+      };
+      tiktokExcelFiles.unshift(newFile);
+      activeTiktokFileId = newFile.id;
+      persistTiktokExcelFiles();
+      switchView('tiktokExcel');
+    }
+
+    function renameActiveTiktokFile() {
+      const file = getActiveTiktokFile();
+      if (!file) return;
+      const nextName = prompt("Nhập tên mới cho file Excel:", file.name);
+      if (!nextName || !nextName.trim()) return;
+      file.name = nextName.trim();
+      persistTiktokExcelFiles();
+    }
+
+    function deleteActiveTiktokFile() {
+      const file = getActiveTiktokFile();
+      if (!file) return;
+      deleteTiktokExcelFileById(file.id);
+    }
+
+    function deleteTiktokExcelFileById(id) {
+      const file = tiktokExcelFiles.find(f => f.id === id);
+      if (!file) return;
+      if (!confirm(`Xóa file Excel "${file.name}" (${(file.rows || []).length} sản phẩm)?`)) return;
+      tiktokExcelFiles = tiktokExcelFiles.filter(f => f.id !== id);
+      if (activeTiktokFileId === id) activeTiktokFileId = tiktokExcelFiles[0]?.id || "";
+      persistTiktokExcelFiles();
+    }
+
+    function handleTiktokTemplateUpload(e) {
+      const f = e.target.files?.[0];
+      const file = getActiveTiktokFile();
+      if (!f || !file) { e.target.value = ''; return; }
+      if (typeof XLSX === 'undefined') {
+        alert("Thư viện SheetJS (XLSX) chưa tải xong. Vui lòng kiểm tra kết nối mạng và thử lại!");
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const sheetName = wb.SheetNames[0];
+          const ws = wb.Sheets[sheetName];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          // Giữ lại 6 dòng đầu (tiêu đề mẫu TikTok Shop) để dữ liệu điền từ dòng 7
+          const headerRows = aoa.slice(0, 6);
+          while (headerRows.length < 6) headerRows.push([]);
+          file.headerRows = headerRows;
+          file.templateName = f.name;
+          persistTiktokExcelFiles();
+          alert(`Đã nạp mẫu "${f.name}"! Khi xuất file, dữ liệu sẽ được điền từ dòng 7 trở đi.`);
+        } catch (err) {
+          alert("Không đọc được file mẫu .xlsx: " + err.message);
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(f);
+    }
+
+    function renderTiktokExcelView() {
+      const file = getActiveTiktokFile();
+      const titleEl = document.getElementById('tiktokActiveFileTitle');
+      const countEl = document.getElementById('tiktokRowCountBadge');
+      const tabsBar = document.getElementById('tiktokFileTabsBar');
+      const ws = document.getElementById('tiktokExcelWorkspace');
+      if (!ws) return;
+
+      // Thanh tab chọn nhanh file
+      if (tabsBar) {
+        tabsBar.innerHTML = tiktokExcelFiles.length ? tiktokExcelFiles.map(f => {
+          const on = f.id === activeTiktokFileId;
+          return `
+            <button type="button" onclick="openTiktokExcelFile('${f.id}')" class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${on ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+              <i class="fa-regular fa-file-excel"></i>
+              <span class="max-w-[140px] truncate">${escapeHtml(f.name)}</span>
+              <span class="px-1 rounded-full text-[9px] ${on ? 'bg-white/25 text-white' : 'bg-white text-slate-500'}">${(f.rows || []).length}</span>
+            </button>
+          `;
+        }).join('') : `<span class="text-[11px] text-slate-400 italic">Chưa có file Excel TikTok nào. Bấm "Tạo file mới" để bắt đầu.</span>`;
+      }
+
+      const showBtns = !!file;
+      ['btnTiktokRename', 'lblTiktokUploadTpl', 'btnTiktokPickProducts', 'btnTiktokExport', 'btnTiktokDeleteFile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !showBtns);
+      });
+
+      if (!file) {
+        titleEl.innerText = "Chưa chọn file Excel";
+        countEl.innerText = "0 dòng";
+        ws.innerHTML = `
+          <div class="p-10 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mx-auto shadow-sm">
+              <i class="fa-solid fa-file-excel"></i>
+            </div>
+            <h4 class="font-bold text-slate-800 text-sm">Quản Lý File Excel Đăng Hàng TikTok Shop</h4>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Tạo file mới để chọn nhanh các sản phẩm trong kho, hệ thống sẽ tự động điền đầy đủ thông tin (từ dòng 7) và xuất ra file <b>.xlsx</b> sẵn sàng tải lên TikTok Shop.</p>
+            <button type="button" onclick="createNewTiktokExcelFile()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+              <i class="fa-solid fa-plus mr-1"></i> Tạo File Excel Mới Ngay
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const rows = Array.isArray(file.rows) ? file.rows : [];
+      titleEl.innerText = file.name + (file.templateName ? ` (Mẫu: ${file.templateName})` : "");
+      countEl.innerText = `${rows.length} dòng (từ dòng 7)`;
+
+      if (!rows.length) {
+        ws.innerHTML = `
+          <div class="p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl mx-auto">
+              <i class="fa-solid fa-boxes-stacked"></i>
+            </div>
+            <h4 class="font-bold text-slate-800 text-sm">File "${escapeHtml(file.name)}" chưa có sản phẩm nào</h4>
+            <p class="text-xs text-slate-500">Bấm nút <b>Chọn sản phẩm</b> để lấy tự động thông tin từ kho hàng điền vào file Excel (bắt đầu từ dòng 7).</p>
+            <button type="button" onclick="openTiktokProductPicker()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+              <i class="fa-solid fa-plus mr-1"></i> Chọn Sản Phẩm Từ Kho
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      ws.innerHTML = `
+        <table class="w-full text-left text-xs text-slate-700 min-w-[1280px]">
+          <thead class="bg-emerald-50 border-b border-emerald-200 text-emerald-950 uppercase font-bold text-[10px] sticky top-0 z-10">
+            <tr>
+              <th class="px-2 py-2.5 text-center w-14">Dòng</th>
+              <th class="px-2.5 py-2.5 w-36">Hạng mục</th>
+              <th class="px-2.5 py-2.5 w-56">Tên sản phẩm (*)</th>
+              <th class="px-2.5 py-2.5 w-56">Mô tả sản phẩm</th>
+              <th class="px-2.5 py-2.5 w-28">SKU người bán</th>
+              <th class="px-2.5 py-2.5 w-28 text-right">Giá bán (₫)</th>
+              <th class="px-2 py-2.5 w-20 text-center">SL tồn</th>
+              <th class="px-2.5 py-2.5 w-24 text-center">Nặng (g)</th>
+              <th class="px-2.5 py-2.5 w-28 text-center">DxRxC (cm)</th>
+              <th class="px-2.5 py-2.5 w-44">Ảnh 1 (Link)</th>
+              <th class="px-2.5 py-2.5 w-36">Video (Link)</th>
+              <th class="px-2 py-2.5 text-center w-14">Xóa</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map((r, rIdx) => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="px-2 py-2 text-center font-bold text-slate-500 bg-slate-50/70">#${rIdx + 7}</td>
+                <td class="px-1.5 py-1.5"><input type="text" value="${escapeHtml(r.category || '')}" onchange="updateTiktokRowField(${rIdx}, 'category', this.value)" class="w-full px-2 py-1 text-[11px] border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5"><input type="text" value="${escapeHtml(r.name || '')}" onchange="updateTiktokRowField(${rIdx}, 'name', this.value)" class="w-full px-2 py-1 text-[11px] font-semibold border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5"><textarea rows="2" onchange="updateTiktokRowField(${rIdx}, 'description', this.value)" class="w-full px-2 py-1 text-[11px] border border-slate-200 rounded bg-white outline-none focus:border-emerald-500">${escapeHtml(r.description || '')}</textarea></td>
+                <td class="px-1.5 py-1.5"><input type="text" value="${escapeHtml(r.sku || '')}" onchange="updateTiktokRowField(${rIdx}, 'sku', this.value)" class="w-full px-2 py-1 text-[11px] font-semibold text-blue-700 border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5"><input type="number" min="0" step="1000" value="${Number(r.price || 0)}" onchange="updateTiktokRowField(${rIdx}, 'price', Number(this.value)||0)" class="w-full px-2 py-1 text-[11px] text-right font-bold text-emerald-700 border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5"><input type="number" min="0" value="${Number(r.qty || 0)}" onchange="updateTiktokRowField(${rIdx}, 'qty', Number(this.value)||0)" class="w-full px-2 py-1 text-[11px] text-center font-bold border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5"><input type="number" min="0" value="${Number(r.weight || 500)}" onchange="updateTiktokRowField(${rIdx}, 'weight', Number(this.value)||0)" class="w-full px-2 py-1 text-[11px] text-center border border-slate-200 rounded bg-white outline-none focus:border-emerald-500"></td>
+                <td class="px-1.5 py-1.5">
+                  <div class="flex items-center gap-0.5">
+                    <input type="number" min="1" value="${Number(r.length || 15)}" onchange="updateTiktokRowField(${rIdx}, 'length', Number(this.value)||1)" class="w-9 px-1 py-1 text-[10px] text-center border border-slate-200 rounded" title="Dài">
+                    <input type="number" min="1" value="${Number(r.width || 10)}" onchange="updateTiktokRowField(${rIdx}, 'width', Number(this.value)||1)" class="w-9 px-1 py-1 text-[10px] text-center border border-slate-200 rounded" title="Rộng">
+                    <input type="number" min="1" value="${Number(r.height || 10)}" onchange="updateTiktokRowField(${rIdx}, 'height', Number(this.value)||1)" class="w-9 px-1 py-1 text-[10px] text-center border border-slate-200 rounded" title="Cao">
+                  </div>
+                </td>
+                <td class="px-1.5 py-1.5"><input type="text" value="${escapeHtml(r.img1 || '')}" onchange="updateTiktokRowField(${rIdx}, 'img1', this.value)" class="w-full px-2 py-1 text-[10px] border border-slate-200 rounded bg-white outline-none focus:border-emerald-500" placeholder="https://..."></td>
+                <td class="px-1.5 py-1.5"><input type="text" value="${escapeHtml(r.video || '')}" onchange="updateTiktokRowField(${rIdx}, 'video', this.value)" class="w-full px-2 py-1 text-[10px] border border-slate-200 rounded bg-white outline-none focus:border-emerald-500" placeholder="https://..."></td>
+                <td class="px-2 py-2 text-center">
+                  <button type="button" onclick="removeTiktokRow(${rIdx})" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs" title="Xóa dòng #${rIdx + 7}">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function updateTiktokRowField(rowIdx, field, val) {
+      const file = getActiveTiktokFile();
+      if (!file || !file.rows || !file.rows[rowIdx]) return;
+      file.rows[rowIdx][field] = val;
+      try { localStorage.setItem('tuong747_tiktok_excel_files', JSON.stringify(tiktokExcelFiles)); } catch (e) {}
+      tiktokExcelFilesRef.set(tiktokExcelFiles).catch(() => {});
+    }
+
+    function removeTiktokRow(rowIdx) {
+      const file = getActiveTiktokFile();
+      if (!file || !file.rows) return;
+      file.rows.splice(rowIdx, 1);
+      persistTiktokExcelFiles();
+    }
+
+    // MODAL CHỌN SẢN PHẨM
+    function openTiktokProductPicker() {
+      const file = getActiveTiktokFile();
+      if (!file) { createNewTiktokExcelFile(); return; }
+      tiktokPickerSelectedIndices = new Set();
+      document.getElementById('tiktokPickerSearch').value = "";
+      renderTiktokPickerList();
+      document.getElementById('tiktokPickerModal').classList.remove('hidden');
+      document.getElementById('tiktokPickerModal').classList.add('flex');
+    }
+
+    function closeTiktokProductPicker() {
+      document.getElementById('tiktokPickerModal').classList.add('hidden');
+      document.getElementById('tiktokPickerModal').classList.remove('flex');
+    }
+
+    function renderTiktokPickerList() {
+      const box = document.getElementById('tiktokPickerList');
+      const cntEl = document.getElementById('tiktokPickerSelectedCount');
+      if (cntEl) cntEl.innerText = tiktokPickerSelectedIndices.size;
+      if (!box) return;
+
+      const q = (document.getElementById('tiktokPickerSearch')?.value || "").toLowerCase().trim();
+      const filtered = products.map((p, i) => ({ p, i })).filter(({ p }) => {
+        if (!q) return true;
+        return (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = `<p class="text-center py-6 text-slate-400 text-xs italic">Không tìm thấy sản phẩm nào trong kho.</p>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(({ p, i }) => {
+        const checked = tiktokPickerSelectedIndices.has(i);
+        const thumb = p.images && p.images.length ? getOptimizedThumbUrl(p.images[0], 120) : "";
+        return `
+          <label class="flex items-center gap-3 p-2 rounded-xl border ${checked ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200 hover:bg-slate-50'} cursor-pointer transition">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTiktokPickerItem(${i}, this.checked)" class="w-4 h-4 accent-emerald-600 shrink-0">
+            <div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+              ${thumb ? `<img src="${thumb}" class="w-full h-full object-cover">` : `<i class="fa-regular fa-image text-slate-300"></i>`}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] text-slate-500 flex items-center gap-2">
+                <span class="font-semibold text-blue-600">${escapeHtml(p.sku || `T747-${String(i+1).padStart(3,'0')}`)}</span>
+                <span>Giá: <b class="text-emerald-700">${formatVND(p.price)}</b></span>
+                <span>Tồn: <b>${Number(p.stockQty || 0)}</b></span>
+              </div>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function toggleTiktokPickerItem(idx, checked) {
+      if (checked) tiktokPickerSelectedIndices.add(idx);
+      else tiktokPickerSelectedIndices.delete(idx);
+      const cntEl = document.getElementById('tiktokPickerSelectedCount');
+      if (cntEl) cntEl.innerText = tiktokPickerSelectedIndices.size;
+      renderTiktokPickerList();
+    }
+
+    function toggleSelectAllTiktokPicker(checked) {
+      tiktokPickerSelectedIndices.clear();
+      if (checked) {
+        const q = (document.getElementById('tiktokPickerSearch')?.value || "").toLowerCase().trim();
+        products.forEach((p, i) => {
+          if (!q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q)) {
+            tiktokPickerSelectedIndices.add(i);
+          }
+        });
+      }
+      renderTiktokPickerList();
+    }
+
+    function confirmAddProductsToTiktokExcel() {
+      const file = getActiveTiktokFile();
+      if (!file) return;
+      if (!tiktokPickerSelectedIndices.size) {
+        alert("Vui lòng tích chọn ít nhất 1 sản phẩm!");
+        return;
+      }
+      if (!Array.isArray(file.rows)) file.rows = [];
+      Array.from(tiktokPickerSelectedIndices).sort((a, b) => a - b).forEach(idx => {
+        const p = products[idx];
+        if (p) file.rows.push(buildTiktokRowFromProduct(p, idx));
+      });
+      closeTiktokProductPicker();
+      persistTiktokExcelFiles();
+    }
+
+    // XUẤT FILE EXCEL .XLSX THỰC TẾ (DỮ LIỆU TỪ DÒNG 7)
+    function exportActiveTiktokExcel() {
+      const file = getActiveTiktokFile();
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        alert("Thư viện xuất Excel (SheetJS) chưa tải xong. Vui lòng kiểm tra internet và thử lại!");
+        return;
+      }
+      const rows = Array.isArray(file.rows) ? file.rows : [];
+      if (!rows.length) {
+        alert("File đang trống, hãy chọn ít nhất 1 sản phẩm trước khi xuất Excel!");
+        return;
+      }
+
+      const headerRows = (Array.isArray(file.headerRows) && file.headerRows.length >= 6)
+        ? file.headerRows.slice(0, 6)
+        : getDefaultTiktokHeaders();
+
+      const dataRows = rows.map(r => [
+        r.category || "",
+        r.name || "",
+        r.description || "",
+        r.img1 || "",
+        Number(r.weight || 500),
+        Number(r.price || 0),
+        Number(r.qty || 0),
+        r.sku || "",
+        r.img2 || "",
+        r.img3 || "",
+        r.img4 || "",
+        r.img5 || "",
+        Number(r.length || 15),
+        Number(r.width || 10),
+        Number(r.height || 10),
+        r.video || ""
+      ]);
+
+      const aoa = [...headerRows, ...dataRows];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 24 }, { wch: 36 }, { wch: 42 }, { wch: 32 },
+        { wch: 16 }, { wch: 16 }, { wch: 10 }, { wch: 16 },
+        { wch: 26 }, { wch: 26 }, { wch: 26 }, { wch: 26 },
+        { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 30 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "TikTok_Products");
+      const safeName = String(file.name || "TikTok_Upload").replace(/[\\/:*?"<>|]/g, "_").trim();
+      XLSX.writeFile(wb, `${safeName}.xlsx`);
     }
 
     updateAuthUI();
